@@ -41,7 +41,7 @@ Report to the user:
 
 **Statistical guardrails at inspection time:**
 
-1. For each group_by candidate, show the group sizes. These sizes matter **only if the GROUPED template ends up being used with that column as `data.group_by`** (Step 2.1) — the grouped template fans out into one separate QC/outlier-detection run per group value (confirmed in `pipeline_runner.py`: `group_by` triggers per-group QC subprocess invocations), so each group's own row count is what Mahalanobis sees in that case. If the UNGROUPED template is used instead, outlier detection (including Mahalanobis) runs once over the *entire* dataset — the relevant n is `result["n_samples"]` (the whole dataset), not any column's category sizes, even if that column (e.g. genotype) has few members per value. Don't apply the group-size warning to a column that isn't the actual `group_by` choice.
+1. For each group_by candidate, show the group sizes. These sizes matter **only if the GROUPED template ends up being used with that column as `data.group_by`** (Step 2.1) — the grouped template fans out into one separate QC/outlier-detection run per group value (see `run_grouped_pipelines` in `pipeline/utils.py`: `data.group_by` runs a separate pipeline per group value), so each group's own row count is what Mahalanobis sees in that case. If the UNGROUPED template is used instead, outlier detection (including Mahalanobis) runs once over the *entire* dataset — the relevant n is `result["n_samples"]` (the whole dataset), not any column's category sizes, even if that column (e.g. genotype) has few members per value. Don't apply the group-size warning to a column that isn't the actual `group_by` choice.
 
    Flag any group with n < 30 (grouped-template case only) with:
    ```python
