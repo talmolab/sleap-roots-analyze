@@ -868,3 +868,36 @@ logging:
         assert (
             cli_log_file.exists()
         ), f"CLI-specified log file should exist at {cli_log_file}"
+
+
+# Regression tests for #239: a config-load error must surface the real error,
+# not be masked by `UnboundLocalError: cannot access local variable 'logger'`.
+
+
+def _assert_config_error_surfaced(result, expected_fragment):
+    """The CLI exits 1 via sys.exit and prints the original error message."""
+    assert not isinstance(result.exception, UnboundLocalError), result.output
+    assert isinstance(result.exception, SystemExit), repr(result.exception)
+    assert result.exit_code == 1
+    assert "Error: Pipeline failed" in result.output
+    assert expected_fragment in result.output
+
+
+def test_qc_config_load_error_is_not_masked(runner, sample_qc_config):
+    """A QC config with a removed top-level `pca:` block (#222) reports the key error."""
+    with open(sample_qc_config, "a") as f:
+        f.write("\npca:\n  n_components: 0.95\n")
+
+    result = runner.invoke(cli, ["qc", str(sample_qc_config)])
+
+    _assert_config_error_surfaced(result, "Key 'pca' not in 'QCPipelineConfig'")
+
+
+def test_viz_config_load_error_is_not_masked(runner, sample_viz_config):
+    """A viz config with an unknown key reports the key error."""
+    with open(sample_viz_config, "a") as f:
+        f.write("\nbogus_key: 1\n")
+
+    result = runner.invoke(cli, ["viz", str(sample_viz_config)])
+
+    _assert_config_error_surfaced(result, "bogus_key")
