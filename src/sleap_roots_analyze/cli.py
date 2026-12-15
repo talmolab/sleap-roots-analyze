@@ -25,6 +25,10 @@ from sleap_roots_analyze.pipeline import (
 from sleap_roots_analyze.pipeline.utils import run_grouped_pipelines
 
 console = Console()
+# Module-level so every command's `except` handler can log even when the
+# failure happens before setup_logging() runs (e.g. a config that fails to
+# load; issue #239). getLogger returns the same object setup_logging configures.
+logger = logging.getLogger(__name__)
 
 
 def setup_logging(
@@ -146,7 +150,6 @@ def qc(
         # CLI --log-file flag creates log at specified path (for backwards compatibility)
         # Config's log_file setting is passed to pipeline to create in run_dir
         setup_logging(verbose, quiet, log_file)
-        logger = logging.getLogger(__name__)
 
         # Display config summary
         console.print(f"[cyan]Pipeline:[/cyan] {cfg.pipeline_name}")
@@ -380,7 +383,6 @@ def viz(
         # CLI --log-file flag creates log at specified path (for backwards compatibility)
         # Config's log_file setting is passed to pipeline to create in run_dir
         setup_logging(verbose, quiet, log_file)
-        logger = logging.getLogger(__name__)
 
         # Display config summary
         console.print(f"[cyan]Pipeline:[/cyan] {cfg.pipeline_name}")
