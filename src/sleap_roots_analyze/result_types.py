@@ -230,8 +230,10 @@ class TraitHeritability:
     ``H² = var_G / (var_G + var_E / mean_n_reps)`` — a genotype-mean
     (repeatability) heritability, **not** the textbook broad-sense
     ``var_G / (var_G + var_E)``. Because ``var_E`` is divided by the mean number
-    of replicates, ``h2`` runs higher than broad-sense H² but preserves the
-    genetic-variance ordering across traits.
+    of replicates, ``h2`` runs higher than broad-sense H². Within an experiment,
+    when ``mean_n_reps`` is the same for every trait, it ranks traits in the same
+    order as ``var_G / (var_G + var_E)``; ``mean_n_reps`` is computed per trait
+    after dropping that trait's missing values.
 
     Attributes:
         trait: Trait (column) name.

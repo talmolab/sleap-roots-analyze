@@ -317,8 +317,10 @@ def calculate_heritability_estimates(
     higher than the per-plant ratio σ²_G / (σ²_G + σ²_E) and grows with
     replication, so it is not comparable across experiments grown with different
     numbers of replicates.
-    It does preserve the ordering of traits by genetic variance within an
-    experiment. ``var_genetic`` and ``var_residual`` are returned for each trait,
+    Within an experiment, when n̄ is the same for every trait, it ranks traits
+    in the same order as σ²_G / (σ²_G + σ²_E). n̄ is computed per trait after
+    dropping that trait's missing values, so traits with different amounts of
+    missing data can rank differently. ``var_genetic`` and ``var_residual`` are returned for each trait,
     so σ²_G / (σ²_G + σ²_E) can be computed from them when needed.
 
     H² ranges from 0 (no genetic contribution) to 1 (purely genetic).

@@ -159,7 +159,8 @@ class TestHeritabilityResultAdapter:
 
         by_trait = {t.trait: t for t in result.per_trait}
         # The H² formula divides σ²_E by mean reps, so estimates run high but
-        # preserve the genetic-variance ordering high > moderate > low.
+        # preserve the ordering of the simulated per-plant H² (high > moderate >
+        # low) when every trait has the same mean reps.
         assert (
             by_trait["trait_high_h2"].h2
             > by_trait["trait_moderate_h2"].h2
