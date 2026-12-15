@@ -5,7 +5,7 @@
 **sleap-roots-analyze** is a Python package for analyzing root trait data output from [SLEAP Roots](https://github.com/talmolab/sleap-roots). The project focuses on:
 
 - **Data Quality Control**: Load, clean, and validate root trait datasets with automatic metadata detection and NaN handling
-- **Statistical Analysis**: Calculate broad-sense heritability (H²), ANOVA, and trait statistics for root phenotyping
+- **Statistical Analysis**: Calculate entry-mean (genotype-mean) heritability (H²), ANOVA, and trait statistics for root phenotyping
 - **Dimensionality Reduction**: PCA and UMAP analysis for identifying patterns in high-dimensional root trait data
 - **Outlier Detection**: Multiple methods (Mahalanobis distance, Isolation Forest, PCA reconstruction) for quality control
 - **Visualization**: Publication-ready static plots and interactive Plotly visualizations
@@ -216,10 +216,10 @@ uv run pytest -v
 - **Metadata**: Experimental conditions, scanner info, QC flags
 
 **Heritability (H²):**
-- **Broad-sense heritability**: Proportion of trait variation due to genetic factors
+- **Entry-mean (genotype-mean) heritability**: Proportion of variation among genotype means due to genetic factors (not textbook broad-sense H², which uses σ²_E without dividing by n̄)
 - **Range**: 0.0 (no genetic component) to 1.0 (fully heritable)
 - **Threshold**: Traits with H² < 0.3 typically filtered out as too noisy
-- **Formula**: H² = σ²_G / (σ²_G + σ²_E/n) where σ²_G is genetic variance, σ²_E is environmental variance
+- **Formula**: H² = σ²_G / (σ²_G + σ²_E/n̄) where σ²_G is genetic variance, σ²_E is environmental variance, n̄ is the mean number of replicates per genotype
 
 **Common Traits:**
 - **Primary root**: length, diameter, angle

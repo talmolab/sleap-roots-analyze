@@ -283,7 +283,7 @@ html = create_interactive_image_gallery(
 ## Features
 
 - **Data Cleaning**: Automatic metadata detection, NaN handling, zero-inflated trait removal
-- **Statistical Analysis**: Broad-sense heritability (H²), ANOVA, trait statistics
+- **Statistical Analysis**: Entry-mean (genotype-mean) heritability (H²), ANOVA, trait statistics
 - **PCA Analysis**: Dimensionality reduction with automatic component selection, comprehensive export artifacts
 - **Outlier Detection**: Mahalanobis, PCA reconstruction, and Isolation Forest methods
 - **Visualization**: Publication-ready plots for heritability, PCA, outliers, and phenotype variation

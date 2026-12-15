@@ -26,7 +26,7 @@ class StatisticalAnalysisStep(BaseStep):
     This step calculates:
     - Basic trait statistics (mean, std, min, max, etc.)
     - ANOVA results for each trait
-    - Broad-sense heritability (H²) for each trait (when enabled)
+    - Entry-mean (genotype-mean) heritability (H²) for each trait (when enabled)
 
     Heritability calculation is controlled by
     ``config.statistics.calculate_heritability``. When the flag is ``False``,
