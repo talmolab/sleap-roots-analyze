@@ -347,7 +347,10 @@ calculate_heritability_estimates(
 ) -> Union[Dict, Tuple[Dict, pd.DataFrame, List[str], Dict]]
 ```
 
-Calculate broad-sense heritability (H²) for traits using mixed models.
+Calculate entry-mean (genotype-mean) heritability for traits using mixed models:
+H² = σ²G / (σ²G + σ²E / n̄), where n̄ is the mean number of replicates per genotype.
+This is not textbook broad-sense H² = σ²G / (σ²G + σ²E): it grows with replication,
+so it is not comparable across experiments with different numbers of replicates.
 
 **Parameters:**
 - `df`: Input DataFrame with trait data

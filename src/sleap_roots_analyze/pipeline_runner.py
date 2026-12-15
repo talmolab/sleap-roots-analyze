@@ -1333,8 +1333,9 @@ class PipelineRunner:
             f"distance on PCA-transformed data, with outliers defined as samples exceeding "
             f"the {chi2_percentile}th percentile of the chi-squared distribution.",
             "",
-            f"3. **Heritability Filtering**: Broad-sense heritability (H²) was calculated for each "
-            f"trait using mixed-effects models. Traits with H² < {h2_threshold} were excluded "
+            f"3. **Heritability Filtering**: Entry-mean heritability (H² = σ²G / (σ²G + σ²E / n̄), "
+            f"n̄ = mean replicates per genotype) was calculated for each trait using "
+            f"mixed-effects models. Traits with H² < {h2_threshold} were excluded "
             "from downstream analysis to focus on genetically heritable phenotypes.",
             "",
             "### Visualization",

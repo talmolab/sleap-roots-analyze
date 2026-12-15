@@ -1,7 +1,8 @@
 """Single-experiment trait statistics: heritability, ANOVA, and variance analysis.
 
-This module computes statistics *within a single experiment* — broad-sense
-heritability (H²) via mixed models, one-way ANOVA by genotype, and per-trait
+This module computes statistics *within a single experiment* — entry-mean
+(genotype-mean) heritability (H²) via mixed models (not textbook broad-sense
+H²; see ``calculate_heritability_estimates``), one-way ANOVA by genotype, and per-trait
 variance decomposition and diagnostics. It operates on a tidy DataFrame whose rows
 are individual observations (genotype × replicate) and whose columns are traits.
 
@@ -297,24 +298,32 @@ def calculate_heritability_estimates(
     additional_exclude: Optional[List[str]] = None,
     fixed_effects: Optional[List[str]] = None,
 ) -> Union[Dict, Tuple[Dict, pd.DataFrame, List[str], Dict]]:
-    """Calculate broad-sense heritability estimates for traits using mixed model approach.
+    """Calculate entry-mean (genotype-mean) heritability estimates using a mixed model.
 
-    This implementation matches the R lme4 approach for calculating broad-sense heritability.
-    It uses a linear mixed model with genotype as a random effect to properly partition
-    variance components, especially for unbalanced designs.
+    This implementation matches the R lme4 approach for calculating entry-mean
+    heritability. It uses a linear mixed model with genotype as a random effect to
+    partition variance components, including for unbalanced designs.
 
-    H² = σ²_G / (σ²_G + σ²_E / mean_n_reps)
+    H²_entry-mean = σ²_G / (σ²_G + σ²_E / n̄)
 
     Where:
     - σ²_G = Genetic variance (between-genotype variance from random effects)
     - σ²_E = Environmental/residual variance (within-genotype variance)
-    - mean_n_reps = Average number of replicates per genotype
+    - n̄ = mean number of replicates per genotype (returned as ``mean_n_reps``)
 
-    This formula accounts for unbalanced designs where genotypes may have different
-    numbers of replicates, providing more accurate heritability estimates.
+    This is the heritability of genotype means (also called line-mean
+    heritability or repeatability), **not** textbook broad-sense
+    H² = σ²_G / (σ²_G + σ²_E). Because σ²_E is divided by n̄, the value runs
+    higher than the per-plant ratio σ²_G / (σ²_G + σ²_E) and grows with
+    replication, so it is not comparable across experiments grown with different
+    numbers of replicates.
+    Within an experiment, when n̄ is the same for every trait, it ranks traits
+    in the same order as σ²_G / (σ²_G + σ²_E). n̄ is computed per trait after
+    dropping that trait's missing values, so traits with different amounts of
+    missing data can rank differently. ``var_genetic`` and ``var_residual`` are returned for each trait,
+    so σ²_G / (σ²_G + σ²_E) can be computed from them when needed.
 
     H² ranges from 0 (no genetic contribution) to 1 (purely genetic).
-    Values > 0.5 indicate traits with substantial genetic control.
 
     Args:
         df: DataFrame with trait, genotype, and replicate data

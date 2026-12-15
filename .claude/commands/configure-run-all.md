@@ -169,7 +169,7 @@ Ask the user about outlier detection **one step at a time**:
 Ask the user about heritability **one step at a time**:
 
 - **Enable heritability calculation?**
-  - Ask: "Do you want to calculate broad-sense heritability (H²) per trait?"
+  - Ask: "Do you want to calculate entry-mean heritability (H²) per trait?"
   - Explain: "Requires ≥ 3 replicates per genotype for reliable estimates"
   - Recommended: yes when sufficient replicates available
   - Surface heritability warnings from Step 1 if < 3 replicates per genotype

@@ -1219,10 +1219,10 @@ def _create_single_heritability_figure(
     # Add page info to title if paginated
     if page_info:
         title = (
-            f"Broad-sense Heritability Estimates (Page {page_info[0]}/{page_info[1]})"
+            f"Entry-mean Heritability Estimates (Page {page_info[0]}/{page_info[1]})"
         )
     else:
-        title = "Broad-sense Heritability Estimates"
+        title = "Entry-mean Heritability Estimates"
     ax.set_title(title)
 
     ax.set_xticks(range(len(traits)))
