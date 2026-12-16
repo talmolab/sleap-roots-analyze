@@ -47,4 +47,4 @@
 
 - [x] 4.1 `openspec validate update-cluster-representative-metric --strict`.
 - [x] 4.2 Black, Ruff, mypy baseline unchanged or reduced.
-- [ ] 4.3 Full local suite including slow and integration tests.
+- [x] 4.3 Full local suite including slow and integration tests.
