@@ -70,9 +70,11 @@ as the cleaned data the cross-platform pipeline loads.
   `pipeline/steps/reduce_trait_redundancy.py`, `pipeline/config/components.py`
   (`CrossPlatformConfig`), config loading/validation for the three new keys.
 - **Outputs:** two new columns in `exp{1,2}_trait_clusters.csv` for every clustering run,
-  including under the default metric. Committed expected outputs that contain this file
-  are regenerated in the same change. Existing columns keep their names and order;
+  including under the default metric. The committed expected outputs under
+  `tests/fixtures/real/` are static snapshots of earlier runs that no test regenerates
+  or compares column-for-column, so they are left as recorded. Existing columns keep
+  their names and order;
   `cross_platform_correlations.csv` is byte-identical under the default metric.
 - **Not breaking:** no default changes; no existing key changes meaning.
-- **Docs:** changelog entry; cross-platform config reference and the commented example
-  configs gain the new keys.
+- **Docs:** changelog entry; the `CrossPlatformConfig` docstring (the reference for these
+  keys) documents the three new keys and the lookup order.

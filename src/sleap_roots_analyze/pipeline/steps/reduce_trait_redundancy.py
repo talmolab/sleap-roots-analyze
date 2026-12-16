@@ -22,6 +22,103 @@ from sleap_roots_analyze.pipeline.core import BaseStep, StepResult
 
 logger = logging.getLogger(__name__)
 
+# File the QC statistical-analysis step writes (into the run's data/ directory).
+HERITABILITY_RESULTS_FILENAME = "08_heritability_results.csv"
+
+
+def resolve_heritability_path(
+    data_path: str | Path,
+    explicit_path: Optional[str | Path],
+    exp_name: str,
+) -> Path:
+    """Locate an experiment's heritability table.
+
+    An explicit path is used as given and must exist. Otherwise the table is
+    looked up relative to the experiment's data file: first
+    ``data/08_heritability_results.csv`` in the data file's directory, then
+    ``08_heritability_results.csv`` in that directory.
+
+    Args:
+        data_path: The experiment's data file (``exp{N}_data_path``).
+        explicit_path: ``exp{N}_heritability_path`` from the config, or None.
+        exp_name: ``"exp1"`` or ``"exp2"``, used in the error message.
+
+    Returns:
+        Path to an existing heritability table.
+
+    Raises:
+        FileNotFoundError: If no table exists. The message lists every path
+            tried and names the config key that sets the path.
+    """
+    if explicit_path is not None:
+        candidates = [Path(explicit_path)]
+    else:
+        data_dir = Path(data_path).parent
+        candidates = [
+            data_dir / "data" / HERITABILITY_RESULTS_FILENAME,
+            data_dir / HERITABILITY_RESULTS_FILENAME,
+        ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    tried = "\n".join(f"  - {c}" for c in candidates)
+    raise FileNotFoundError(
+        f"trait_representative_metric is 'heritability' but no heritability "
+        f"table was found for {exp_name}. Tried:\n{tried}\n"
+        f"Set {exp_name}_heritability_path to the QC run's "
+        f"{HERITABILITY_RESULTS_FILENAME}, or use "
+        f"trait_representative_metric: variance."
+    )
+
+
+def load_heritability_scores(
+    path: Path, trait_names: List[str], exp_name: str
+) -> Dict[str, float]:
+    """Read trait -> heritability for an experiment's traits.
+
+    Args:
+        path: Heritability table (CSV with ``trait`` and ``heritability``).
+        trait_names: The experiment's trait columns.
+        exp_name: ``"exp1"`` or ``"exp2"``, used in messages.
+
+    Returns:
+        Mapping of trait name to heritability for the traits in
+        ``trait_names`` that have a non-missing estimate.
+
+    Raises:
+        ValueError: If a required column is missing, or if none of
+            ``trait_names`` appears in the table.
+    """
+    table = pd.read_csv(path)
+    for column in ("trait", "heritability"):
+        if column not in table.columns:
+            raise ValueError(
+                f"Heritability table for {exp_name} has no '{column}' column: "
+                f"{path} (columns: {list(table.columns)})"
+            )
+    values = pd.to_numeric(table["heritability"], errors="coerce")
+    by_trait = dict(zip(table["trait"].astype(str), values))
+    matched = [t for t in trait_names if t in by_trait]
+    if not matched:
+        raise ValueError(
+            f"Heritability table for {exp_name} does not match the experiment's "
+            f"data: none of its {len(trait_names)} traits appear in the 'trait' "
+            f"column of {path}"
+        )
+    scores = {t: float(by_trait[t]) for t in matched if not pd.isna(by_trait[t])}
+    without = [t for t in trait_names if t not in scores]
+    if without:
+        logger.warning(
+            "%s: %d of %d traits have no heritability estimate in %s and rank "
+            "last within their clusters: %s",
+            exp_name,
+            len(without),
+            len(trait_names),
+            path,
+            ", ".join(without),
+        )
+    return scores
+
 
 class ReduceTraitRedundancyStep(BaseStep):
     """Reduce trait redundancy before cross-platform correlation analysis.
@@ -35,6 +132,9 @@ class ReduceTraitRedundancyStep(BaseStep):
         - trait_reduction_target: "exp1", "exp2", or "both"
         - trait_clustering_threshold: Correlation threshold for clustering (0-1)
         - trait_clustering_linkage: "complete", "average", or "single"
+        - trait_representative_metric: "variance" or "heritability"
+        - exp1_heritability_path / exp2_heritability_path: optional paths to the
+          heritability tables used when the metric is "heritability"
 
     Outputs (when clustering enabled):
         - exp1_trait_clusters.csv: Cluster membership for exp1 (if exp1 clustered)
@@ -121,6 +221,38 @@ class ReduceTraitRedundancyStep(BaseStep):
         metadata["trait_reduction_target"] = target
         metadata["trait_clustering_threshold"] = config.trait_clustering_threshold
         metadata["trait_clustering_linkage"] = config.trait_clustering_linkage
+        metric = config.trait_representative_metric
+        metadata["trait_representative_metric"] = metric
+
+        # Heritability tables are needed only for the experiments being
+        # clustered. Resolve and read them before writing any output, so a
+        # missing table fails the step cleanly (no fallback to variance).
+        scores_by_exp: Dict[str, Optional[Dict[str, float]]] = {
+            "exp1": None,
+            "exp2": None,
+        }
+        if metric == "heritability":
+            for exp_name, data_path, explicit_path, names in (
+                (
+                    "exp1",
+                    config.exp1_data_path,
+                    config.exp1_heritability_path,
+                    exp1_trait_names,
+                ),
+                (
+                    "exp2",
+                    config.exp2_data_path,
+                    config.exp2_heritability_path,
+                    exp2_trait_names,
+                ),
+            ):
+                if target not in (exp_name, "both"):
+                    continue
+                h2_path = resolve_heritability_path(data_path, explicit_path, exp_name)
+                scores_by_exp[exp_name] = load_heritability_scores(
+                    h2_path, names, exp_name
+                )
+                metadata[f"{exp_name}_heritability_path"] = str(h2_path)
 
         # Process exp1 if target includes it
         if target in ["exp1", "both"]:
@@ -132,6 +264,7 @@ class ReduceTraitRedundancyStep(BaseStep):
                     run_dir,
                     exp_name="exp1",
                     exp_display_name=config.exp1_name,
+                    scores=scores_by_exp["exp1"],
                 )
             )
             files_generated.extend(exp1_files)
@@ -155,6 +288,7 @@ class ReduceTraitRedundancyStep(BaseStep):
                     run_dir,
                     exp_name="exp2",
                     exp_display_name=config.exp2_name,
+                    scores=scores_by_exp["exp2"],
                 )
             )
             files_generated.extend(exp2_files)
@@ -188,6 +322,7 @@ class ReduceTraitRedundancyStep(BaseStep):
         run_dir: Path,
         exp_name: str,
         exp_display_name: str,
+        scores: Optional[Dict[str, float]] = None,
     ) -> Tuple[pd.DataFrame, List[str], List[Path], int]:
         """Cluster traits for a single experiment.
 
@@ -198,6 +333,9 @@ class ReduceTraitRedundancyStep(BaseStep):
             run_dir: Directory to save outputs.
             exp_name: Short name for files (e.g., "exp1", "exp2").
             exp_display_name: Display name for plots (e.g., "Turface 19 Genotypes").
+            scores: Trait -> heritability for this experiment, when
+                config.trait_representative_metric is "heritability"; None
+                selects representatives by variance.
 
         Returns:
             Tuple of (reduced_df, representative_trait_names, files_generated, n_clusters).
@@ -218,10 +356,19 @@ class ReduceTraitRedundancyStep(BaseStep):
         )
 
         # Select representatives
-        representatives = select_cluster_representatives(trait_data, clusters)
+        if scores is None:
+            selection_metric = "variance"
+            representatives = select_cluster_representatives(trait_data, clusters)
+        else:
+            selection_metric = "heritability"
+            representatives = select_cluster_representatives(
+                trait_data, clusters, metric="heritability", scores=scores
+            )
 
-        # Calculate variances for cluster membership file
+        # Variances are always recorded; under the variance metric they are
+        # also the selection score.
         variances = {trait: trait_data[trait].var() for trait in trait_names}
+        selection_scores = variances if scores is None else scores
 
         # Build cluster membership dataframe
         cluster_records = []
@@ -233,6 +380,8 @@ class ReduceTraitRedundancyStep(BaseStep):
                         "cluster_id": cluster_id,
                         "is_representative": trait in representatives,
                         "variance": variances.get(trait, np.nan),
+                        "selection_metric": selection_metric,
+                        "selection_score": selection_scores.get(trait, np.nan),
                     }
                 )
 

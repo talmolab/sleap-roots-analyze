@@ -857,8 +857,10 @@ class RootCoreConfig:
 # comparison_methods (design.md Decision 6/7; proposal.md's "same 3-value set").
 _PREDICTION_REDUCTION_METHODS = ("pls_latent", "representatives", "pc1")
 _PREDICTION_PREDICTOR_SOURCES = ("blup", "genotype_means")
-# "heritability" is deliberately absent -- select_cluster_representatives has no
-# metric parameter to select by it in this tier (design.md Decision 7).
+# "heritability" is deliberately absent in this tier (design.md Decision 7).
+# select_cluster_representatives does accept metric="heritability" (#238), used
+# by the correlation path via CrossPlatformConfig.trait_representative_metric;
+# the prediction step still calls it with the default "variance".
 _PREDICTION_REPRESENTATIVE_SELECTION_METRICS = ("variance",)
 
 
@@ -1086,6 +1088,19 @@ class CrossPlatformConfig:
             - "complete": Maximum distance between all pairs (default, most conservative)
             - "average": Average distance between all pairs
             - "single": Minimum distance between any pair (most aggressive)
+        trait_representative_metric: Criterion for choosing the one representative
+            trait kept per cluster.
+            - "variance": Highest variance of genotype means on raw values (default).
+              Depends on measurement units.
+            - "heritability": Highest entry-mean heritability, read from the
+              heritability table of each clustered experiment's QC run. Unit-free.
+              There is no fallback to variance if a table cannot be used.
+        exp1_heritability_path: Optional path to experiment 1's heritability table
+            (CSV with "trait" and "heritability" columns). Used only when
+            trait_representative_metric is "heritability". When unset, the table is
+            looked up as data/08_heritability_results.csv, then
+            08_heritability_results.csv, in the directory of exp1_data_path.
+        exp2_heritability_path: As exp1_heritability_path, for experiment 2.
         enrichment_enabled: Whether to run the trait-level enrichment step (a
             binomial test on the nominal-significance count). Default False so
             existing runs are unchanged.
@@ -1125,6 +1140,12 @@ class CrossPlatformConfig:
     trait_reduction_target: Optional[str] = None  # "exp1", "exp2", or "both"
     trait_clustering_threshold: float = 0.8
     trait_clustering_linkage: str = "complete"
+    # Criterion for the one representative kept per cluster (#238). "variance"
+    # ranks by raw variance of genotype means (unit-dependent); "heritability"
+    # ranks by entry-mean H2 read from each clustered experiment's QC run.
+    trait_representative_metric: str = "variance"
+    exp1_heritability_path: Optional[str] = None
+    exp2_heritability_path: Optional[str] = None
 
     # Trait-level enrichment parameters (binomial test on nominal significance).
     # Enrichment deliberately uses the NOMINAL p-value and an exact binomial
@@ -1241,6 +1262,15 @@ class CrossPlatformConfig:
             raise ValueError(
                 f"trait_clustering_linkage must be one of {valid_linkage_methods}, "
                 f"got '{self.trait_clustering_linkage}'"
+            )
+
+        # Validate cluster representative metric (#238)
+        valid_representative_metrics = ["variance", "heritability"]
+        if self.trait_representative_metric not in valid_representative_metrics:
+            raise ValueError(
+                f"trait_representative_metric must be one of "
+                f"{valid_representative_metrics}, "
+                f"got '{self.trait_representative_metric}'"
             )
 
         # Validate the enrichment p-value column matches the correlation method,

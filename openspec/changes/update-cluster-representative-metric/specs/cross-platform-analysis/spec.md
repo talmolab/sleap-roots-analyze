@@ -151,10 +151,11 @@ The system SHALL provide a pipeline step `ReduceTraitRedundancyStep` that reduce
   2. Select representative per cluster, by `trait_representative_metric`
   3. Filter exp2_df to representative columns only
   4. Update trait name lists in metadata
-- When `trait_representative_metric` is `"heritability"`, for each experiment that is clustered the step SHALL load that experiment's heritability table from the first of these that exists:
-  1. `exp{N}_heritability_path`, if set
-  2. `data/08_heritability_results.csv` in the directory of `exp{N}_data_path`
-  3. `08_heritability_results.csv` in the directory of `exp{N}_data_path`
+- When `trait_representative_metric` is `"heritability"`, for each experiment that is clustered the step SHALL load that experiment's heritability table:
+  - from `exp{N}_heritability_path` when it is set (the default locations are then not consulted)
+  - otherwise from the first of these that exists:
+    1. `data/08_heritability_results.csv` in the directory of `exp{N}_data_path`
+    2. `08_heritability_results.csv` in the directory of `exp{N}_data_path`
 - The step SHALL NOT recompute heritability and SHALL NOT fall back to variance when a table cannot be used
 
 **Outputs**:
@@ -216,10 +217,18 @@ The system SHALL provide a pipeline step `ReduceTraitRedundancyStep` that reduce
 - **WHEN** ReduceTraitRedundancyStep clusters exp2 with metric "heritability"
 - **THEN** the table at `exp2_heritability_path` is used
 
+#### Scenario: Explicit heritability path that does not exist is an error
+
+- **GIVEN** `exp2_heritability_path` is set to a file that does not exist
+- **AND** a table exists at a default location
+- **WHEN** ReduceTraitRedundancyStep clusters exp2 with metric "heritability"
+- **THEN** a FileNotFoundError is raised naming the explicit path
+- **AND** the default-location table is not used
+
 #### Scenario: Missing heritability table is an error
 
 - **GIVEN** `trait_representative_metric` is "heritability"
-- **AND** no heritability table exists at the explicit path or either default location for a clustered experiment
+- **AND** no explicit path is set and no heritability table exists at either default location for a clustered experiment
 - **WHEN** ReduceTraitRedundancyStep executes
 - **THEN** a FileNotFoundError is raised that lists every path tried and names the config key that sets the path
 - **AND** no representatives are selected by variance instead

@@ -7,7 +7,7 @@ measured in different experimental modalities (e.g., cylinder vs turface).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Mapping, Optional, Tuple
 import warnings
 
 import numpy as np
@@ -1958,30 +1958,66 @@ def cluster_correlated_traits(
     return result
 
 
+REPRESENTATIVE_METRICS = ("variance", "heritability")
+
+
 def select_cluster_representatives(
     df: pd.DataFrame,
     clusters: Dict[int, List[str]],
+    *,
+    metric: str = "variance",
+    scores: Optional[Mapping[str, float]] = None,
 ) -> List[str]:
     """Select one representative trait per cluster.
 
-    Selection criterion: trait with highest variance across genotypes.
-    Tie-breaking: alphabetically first trait name.
+    Selection criterion: the trait with the highest score, where the score
+    depends on ``metric``:
+
+    - ``"variance"`` (default): variance of the trait across genotypes,
+      computed from ``df`` on the raw values. This depends on measurement
+      units (an area in mm^2 outranks a length in mm).
+    - ``"heritability"``: the trait's value in ``scores``, a mapping of trait
+      name to entry-mean heritability supplied by the caller. This is
+      unit-free. The function neither reads files nor computes heritability.
+
+    A trait whose score is NaN or missing ranks below every trait that has a
+    score. Tie-breaking: alphabetically first trait name.
 
     Args:
         df: DataFrame with traits as columns and genotypes as rows.
         clusters: Dict mapping cluster_id to list of trait names.
             Output from cluster_correlated_traits().
+        metric: ``"variance"`` or ``"heritability"``.
+        scores: Trait name -> score. Required for ``"heritability"``; must be
+            None for ``"variance"``.
 
     Returns:
         List of representative trait names, one per cluster.
         Order corresponds to cluster IDs sorted ascending.
+
+    Raises:
+        ValueError: If ``metric`` is not a valid option, if ``metric`` is
+            ``"heritability"`` and ``scores`` is None, or if ``metric`` is
+            ``"variance"`` and ``scores`` is given.
 
     Example:
         >>> df = pd.DataFrame({'A': [1, 2, 3], 'B': [10, 20, 30], 'C': [5, 5, 5]})
         >>> clusters = {0: ['A', 'B'], 1: ['C']}
         >>> reps = select_cluster_representatives(df, clusters)
         >>> reps  # ['B', 'C'] - B has higher variance than A
+        >>> select_cluster_representatives(
+        ...     df, clusters, metric="heritability", scores={'A': 0.8, 'B': 0.5}
+        ... )  # ['A', 'C'] - A has higher heritability than B
     """
+    if metric not in REPRESENTATIVE_METRICS:
+        raise ValueError(
+            f"metric must be one of {list(REPRESENTATIVE_METRICS)}, got '{metric}'"
+        )
+    if metric == "heritability" and scores is None:
+        raise ValueError("metric='heritability' requires scores (trait -> H2)")
+    if metric == "variance" and scores is not None:
+        raise ValueError("scores must be None when metric='variance'")
+
     if not clusters:
         return []
 
@@ -1994,21 +2030,23 @@ def select_cluster_representatives(
             representatives.append(traits[0])
             continue
 
-        # Calculate variance for each trait, handling NaN
-        variances = {}
+        # Score each trait; NaN or missing scores rank last (-inf)
+        trait_scores = {}
         for trait in traits:
-            var = df[trait].var(skipna=True)
-            # If variance is NaN (e.g., all values are NaN), use -inf
-            variances[trait] = var if not np.isnan(var) else float("-inf")
+            if scores is None:
+                score = df[trait].var(skipna=True)
+            else:
+                score = scores.get(trait, np.nan)
+            trait_scores[trait] = float(score) if not pd.isna(score) else float("-inf")
 
-        # Find trait(s) with maximum variance
-        max_var = max(variances.values())
+        # Find trait(s) with maximum score
+        max_score = max(trait_scores.values())
 
-        # Get all traits with max variance (for tie-breaking)
-        max_var_traits = [t for t, v in variances.items() if v == max_var]
+        # Get all traits with max score (for tie-breaking)
+        max_score_traits = [t for t, v in trait_scores.items() if v == max_score]
 
         # Tie-break alphabetically
-        representative = sorted(max_var_traits)[0]
+        representative = sorted(max_score_traits)[0]
         representatives.append(representative)
 
     return representatives

@@ -36,9 +36,12 @@ from the QC run's, and one trait would carry two H² values in one analysis.
 
 For each experiment that is clustered (per `trait_reduction_target`):
 
-1. `exp{N}_heritability_path` if set (relative paths resolve like `exp{N}_data_path`).
-2. `<parent of exp{N}_data_path>/data/08_heritability_results.csv`
-3. `<parent of exp{N}_data_path>/08_heritability_results.csv`
+- `exp{N}_heritability_path` if set (relative paths resolve like `exp{N}_data_path`).
+  An explicit path that does not exist is an error; the defaults are not consulted, so a
+  typo cannot silently select a different run's table.
+- Otherwise, the first that exists of
+  `<parent of exp{N}_data_path>/data/08_heritability_results.csv` and
+  `<parent of exp{N}_data_path>/08_heritability_results.csv`.
 
 If none exists the step raises `FileNotFoundError` listing every path tried and naming
 the config key that sets it explicitly. It does not fall back to variance: a silent
