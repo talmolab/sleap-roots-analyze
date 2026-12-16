@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "sleap-roots-analyze"
+abstract: "Analyze, visualize, and interpret root traits output from sleap-roots."
+authors:
+  - family-names: Berrigan
+    given-names: Elizabeth
+    affiliation: "Salk Institute for Biological Studies"
+  - family-names: Gao
+    given-names: Evelyn
+  - family-names: Pereira
+    given-names: Talmo
+    affiliation: "Salk Institute for Biological Studies"
+  - family-names: Busch
+    given-names: Wolfgang
+    affiliation: "Salk Institute for Biological Studies"
+repository-code: "https://github.com/talmolab/sleap-roots-analyze"
+url: "https://github.com/talmolab/sleap-roots-analyze"
+license: GPL-3.0-or-later
+keywords:
+  - sleap
+  - roots
+  - phenotyping
+  - plant-science
+  - trait-analysis

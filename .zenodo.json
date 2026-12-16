@@ -1,0 +1,16 @@
+{
+  "title": "sleap-roots-analyze",
+  "description": "Analyze, visualize, and interpret root traits output from sleap-roots.",
+  "upload_type": "software",
+  "license": "GPL-3.0-or-later",
+  "creators": [
+    {"name": "Berrigan, Elizabeth", "affiliation": "Salk Institute for Biological Studies"},
+    {"name": "Gao, Evelyn"},
+    {"name": "Pereira, Talmo", "affiliation": "Salk Institute for Biological Studies"},
+    {"name": "Busch, Wolfgang", "affiliation": "Salk Institute for Biological Studies"}
+  ],
+  "keywords": ["sleap", "roots", "phenotyping", "plant-science", "trait-analysis"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/talmolab/sleap-roots-analyze", "relation": "isSupplementTo", "scheme": "url"}
+  ]
+}

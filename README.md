@@ -355,10 +355,13 @@ GNU General Public License v3.0 - see [LICENSE](LICENSE) file.
 
 ## Citation
 
+If you use this software, please cite it. Citation metadata is in
+[CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button reads it).
+
 ```bibtex
 @software{sleap_roots_analyze,
-  title = {SLEAP Roots Analyze},
-  author = {Elizabeth Berrigan},
+  title = {sleap-roots-analyze},
+  author = {Berrigan, Elizabeth and Gao, Evelyn and Pereira, Talmo and Busch, Wolfgang},
   year = {2026},
   url = {https://github.com/talmolab/sleap-roots-analyze}
 }
