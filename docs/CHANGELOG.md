@@ -8,6 +8,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Cross-platform trait reduction can choose each cluster's representative by
+  entry-mean heritability instead of raw variance (#238). Raw variance depends
+  on measurement units (an area in mm² outranks a length in mm), so the trait
+  kept was decided by scale. New `CrossPlatformConfig` keys:
+  `trait_representative_metric` (`"variance"` default, or `"heritability"`) and
+  optional `exp1_heritability_path` / `exp2_heritability_path`. With
+  `"heritability"`, each clustered experiment's H² is read from its QC run's
+  `08_heritability_results.csv` (explicit path, else `data/` next to the
+  experiment's data file, else the same directory). A missing or mismatched
+  table is an error (not found, no matching trait, no usable estimate, or a
+  trait listed twice); there is no fallback to variance. Traits with no
+  estimate rank last, are named in a warning and are listed in the step
+  metadata. The estimates describe all of the experiment's genotypes, not only
+  those shared with the other experiment. Under `run-all`, an explicit table
+  path is redirected to the fresh QC run, like the data path. `select_cluster_representatives` gains
+  keyword-only `metric` and `scores` arguments. `exp{1,2}_trait_clusters.csv`
+  gains `selection_metric` and `selection_score` columns (existing columns
+  unchanged). **The default is unchanged**, so existing configurations select
+  the same representatives. The prediction step
+  (`prediction.representative_selection_metric`) still supports `"variance"`
+  only, so with `"heritability"` the correlation and prediction paths can
+  keep different representatives.
 - `permutation_test(X, y, genotypes, reduction_method="pls_latent",
   representative_names=None, n_permutations=1000, random_state=42)` and
   `top_quartile_recovery(y_true, y_pred, q=None)` (#200): a permutation-null
