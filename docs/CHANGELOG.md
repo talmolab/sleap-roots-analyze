@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0rc1] - 2026-12-16 (Pre-release)
+
 ### Added
 - Cross-platform trait reduction can choose each cluster's representative by
   entry-mean heritability instead of raw variance (#238). Raw variance depends
