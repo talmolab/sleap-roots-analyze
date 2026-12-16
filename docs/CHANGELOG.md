@@ -113,6 +113,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (PR #193 review).
 
 ### Fixed
+- Outlier detection now honours `data.additional_exclude_cols` (#237).
+  `DetectOutliersStep` built its feature matrix without the exclusion list,
+  so numeric metadata columns the user had excluded (plot, entry or
+  germplasm IDs) were treated as traits in the PCA/Mahalanobis and clustering
+  outlier methods; every other trait-selecting step already excluded them.
+  **Results can change**: for QC configs whose `additional_exclude_cols`
+  include numeric columns, a different set of samples may now be flagged and
+  removed, which changes heritability and everything downstream. Configs
+  with no numeric excluded columns are unaffected. Also removed a duplicated
+  definition of `get_numeric_traits_only` in `data_cleanup.py` (the second
+  silently shadowed the first; behaviour unchanged).
 - `create_interactive_pca_with_images` and `create_interactive_pca_plot` now
   accept a `feature_selection` parameter and delegate their loading-arrow
   feature selection to `select_top_features_from_pca()` (#209), instead of

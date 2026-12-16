@@ -296,3 +296,103 @@ class TestDetectOutliersStepFeatureNamesGuardrail:
             method_result = result.metadata["outlier_results"][method]
             assert method_result.get("error") is None
             assert method_result["feature_names"] == trait_cols
+
+
+class TestDetectOutliersStepAdditionalExcludeCols:
+    """Regression tests for #237.
+
+    `data.additional_exclude_cols` must keep excluded numeric columns (plot,
+    entry or germplasm IDs) out of the outlier feature matrix, the same way
+    every other trait-selecting step honours it.
+    """
+
+    @staticmethod
+    def _make_data():
+        """Trait table plus a large-range numeric ID column and one outlier."""
+        rng = np.random.default_rng(237)
+        n_samples = 60
+        data = pd.DataFrame(
+            {
+                "Barcode": [f"plant{i}" for i in range(n_samples)],
+                "Genotype": [f"G{i % 20}" for i in range(n_samples)],
+                "Replicate": [(i // 20) + 1 for i in range(n_samples)],
+                # Numeric ID with a range of millions, not a trait.
+                "GermplasmNum": rng.integers(1_000_000, 9_000_000, n_samples),
+                "trait1": rng.normal(50, 10, n_samples),
+                "trait2": rng.normal(25, 5, n_samples),
+                "trait3": rng.normal(15, 3, n_samples),
+                "trait4": rng.normal(5, 1, n_samples),
+            }
+        )
+        # One sample that is extreme in trait space.
+        data.loc[7, ["trait1", "trait2", "trait3", "trait4"]] = [120, 60, 40, 12]
+        return data
+
+    @staticmethod
+    def _run(data, additional_exclude_cols):
+        trait_cols = ["trait1", "trait2", "trait3", "trait4"]
+        config = QCPipelineConfig(
+            pipeline_name="test_qc",
+            columns=ColumnConfig(
+                barcode="Barcode", genotype="Genotype", replicate="Replicate"
+            ),
+            data=DataConfig(
+                csv_path="dummy.csv",
+                additional_exclude_cols=additional_exclude_cols,
+            ),
+            outlier_detection=OutlierDetectionConfig(
+                traditional_methods=["mahalanobis"],
+                clustering_methods=["kmeans"],
+            ),
+        )
+        prev_result = StepResult(
+            data=data,
+            metadata={
+                "valid_trait_names": trait_cols,
+                "trait_names": trait_cols,
+                "samples": len(data),
+                "column_mapping": {
+                    "barcode": "Barcode",
+                    "genotype": "Genotype",
+                    "replicate": "Replicate",
+                },
+            },
+            files_generated=[],
+        )
+        return DetectOutliersStep().execute(
+            data=data, config=config, run_dir=None, prev_result=prev_result
+        )
+
+    def test_excluded_numeric_column_not_in_feature_matrix(self):
+        """A numeric column in additional_exclude_cols is never a feature."""
+        result = self._run(self._make_data(), ["GermplasmNum"])
+
+        for method in ("mahalanobis", "kmeans"):
+            method_result = result.metadata["outlier_results"][method]
+            assert method_result.get("error") is None
+            assert "GermplasmNum" not in method_result["feature_names"]
+            assert method_result["feature_names"] == [
+                "trait1",
+                "trait2",
+                "trait3",
+                "trait4",
+            ]
+
+    def test_flagged_samples_match_run_with_column_dropped(self):
+        """Excluding via config equals dropping the column beforehand."""
+        data = self._make_data()
+        excluded = self._run(data, ["GermplasmNum"])
+        dropped = self._run(data.drop(columns=["GermplasmNum"]), None)
+
+        for method in ("mahalanobis", "kmeans"):
+            got = excluded.metadata["outlier_results"][method]
+            want = dropped.metadata["outlier_results"][method]
+            assert list(got["outlier_indices"]) == list(want["outlier_indices"])
+
+    def test_no_exclusions_configured_still_runs(self):
+        """additional_exclude_cols=None (the default) is handled."""
+        result = self._run(self._make_data().drop(columns=["GermplasmNum"]), None)
+
+        method_result = result.metadata["outlier_results"]["mahalanobis"]
+        assert method_result.get("error") is None
+        assert 7 in list(method_result["outlier_indices"])

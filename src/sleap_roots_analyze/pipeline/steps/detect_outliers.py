@@ -61,6 +61,8 @@ class DetectOutliersStep(BaseStep):
                 - outlier_detection.gmm.*: GMM parameters
                 - outlier_detection.hierarchical.*: Hierarchical parameters
                 - columns.*: Column names for metadata preservation
+                - data.additional_exclude_cols: Columns kept out of the
+                  outlier feature matrix
             run_dir: Directory to save outputs.
             prev_result: Result from ExploratoryAnalysisStep (contains trait names).
 
@@ -76,12 +78,15 @@ class DetectOutliersStep(BaseStep):
         genotype_col = column_mapping.get("genotype", "Genotype")
         replicate_col = column_mapping.get("replicate", "Replicate")
 
-        # Get numeric traits only (for detection)
+        # Get numeric traits only (for detection). Columns the user listed in
+        # data.additional_exclude_cols (e.g. numeric plot or germplasm IDs) are
+        # metadata and must not enter the outlier feature space (#237).
         numeric_df = get_numeric_traits_only(
             df,
             barcode_col=barcode_col,
             genotype_col=genotype_col,
             replicate_col=replicate_col,
+            additional_exclude=config.data.additional_exclude_cols,
         )
 
         # Store all outlier detection results
