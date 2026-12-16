@@ -328,9 +328,18 @@ class TestDetectOutliersStepAdditionalExcludeCols:
         data.loc[7, ["trait1", "trait2", "trait3", "trait4"]] = [120, 60, 40, 12]
         return data
 
-    @staticmethod
-    def _run(data, additional_exclude_cols):
-        trait_cols = ["trait1", "trait2", "trait3", "trait4"]
+    # Every method the step can run from a config. "pca" is left out: the step
+    # passes it keyword names the detector does not accept, which is a separate
+    # defect from #237.
+    TRADITIONAL_METHODS = ["isolation_forest", "mahalanobis"]
+    CLUSTERING_METHODS = ["kmeans", "gmm", "hierarchical"]
+    ALL_METHODS = TRADITIONAL_METHODS + CLUSTERING_METHODS
+    # Isolation Forest does not report the feature names it used.
+    METHODS_REPORTING_FEATURES = ["mahalanobis"] + CLUSTERING_METHODS
+    TRAIT_COLS = ["trait1", "trait2", "trait3", "trait4"]
+
+    @classmethod
+    def _run(cls, data, additional_exclude_cols):
         config = QCPipelineConfig(
             pipeline_name="test_qc",
             columns=ColumnConfig(
@@ -341,15 +350,15 @@ class TestDetectOutliersStepAdditionalExcludeCols:
                 additional_exclude_cols=additional_exclude_cols,
             ),
             outlier_detection=OutlierDetectionConfig(
-                traditional_methods=["mahalanobis"],
-                clustering_methods=["kmeans"],
+                traditional_methods=cls.TRADITIONAL_METHODS,
+                clustering_methods=cls.CLUSTERING_METHODS,
             ),
         )
         prev_result = StepResult(
             data=data,
             metadata={
-                "valid_trait_names": trait_cols,
-                "trait_names": trait_cols,
+                "valid_trait_names": cls.TRAIT_COLS,
+                "trait_names": cls.TRAIT_COLS,
                 "samples": len(data),
                 "column_mapping": {
                     "barcode": "Barcode",
@@ -363,36 +372,64 @@ class TestDetectOutliersStepAdditionalExcludeCols:
             data=data, config=config, run_dir=None, prev_result=prev_result
         )
 
-    def test_excluded_numeric_column_not_in_feature_matrix(self):
+    @pytest.mark.parametrize("method", METHODS_REPORTING_FEATURES)
+    def test_excluded_numeric_column_not_in_feature_matrix(self, method):
         """A numeric column in additional_exclude_cols is never a feature."""
         result = self._run(self._make_data(), ["GermplasmNum"])
 
-        for method in ("mahalanobis", "kmeans"):
-            method_result = result.metadata["outlier_results"][method]
-            assert method_result.get("error") is None
-            assert "GermplasmNum" not in method_result["feature_names"]
-            assert method_result["feature_names"] == [
-                "trait1",
-                "trait2",
-                "trait3",
-                "trait4",
-            ]
+        method_result = result.metadata["outlier_results"][method]
+        assert method_result.get("error") is None
+        assert method_result["feature_names"] == self.TRAIT_COLS
 
-    def test_flagged_samples_match_run_with_column_dropped(self):
+    @pytest.mark.parametrize("method", ALL_METHODS)
+    def test_flagged_samples_match_run_with_column_dropped(self, method):
         """Excluding via config equals dropping the column beforehand."""
         data = self._make_data()
         excluded = self._run(data, ["GermplasmNum"])
         dropped = self._run(data.drop(columns=["GermplasmNum"]), None)
 
-        for method in ("mahalanobis", "kmeans"):
-            got = excluded.metadata["outlier_results"][method]
+        got = excluded.metadata["outlier_results"][method]
+        want = dropped.metadata["outlier_results"][method]
+        assert got.get("error") is None
+        assert list(got["outlier_indices"]) == list(want["outlier_indices"])
+
+    @pytest.mark.parametrize("method", TRADITIONAL_METHODS)
+    def test_planted_outlier_flagged_with_column_excluded(self, method):
+        """The comparison above is not between two empty lists."""
+        result = self._run(self._make_data(), ["GermplasmNum"])
+
+        indices = list(result.metadata["outlier_results"][method]["outlier_indices"])
+        assert 7 in indices
+
+    def test_missing_value_in_excluded_column_keeps_row_evaluated(self):
+        """A NaN in an excluded column does not drop the row from detection.
+
+        The detectors drop rows with any NaN in the feature matrix. Before the
+        fix an excluded ID column was in that matrix, so a sample with a
+        missing ID was never evaluated and could not be flagged.
+        """
+        data = self._make_data()
+        data["GermplasmNum"] = data["GermplasmNum"].astype(float)
+        data.loc[7, "GermplasmNum"] = np.nan
+
+        with_nan = self._run(data, ["GermplasmNum"])
+        dropped = self._run(data.drop(columns=["GermplasmNum"]), None)
+
+        for method in self.ALL_METHODS:
+            got = with_nan.metadata["outlier_results"][method]
             want = dropped.metadata["outlier_results"][method]
             assert list(got["outlier_indices"]) == list(want["outlier_indices"])
+        mahalanobis = with_nan.metadata["outlier_results"]["mahalanobis"]
+        assert 7 in list(mahalanobis["outlier_indices"])
 
-    def test_no_exclusions_configured_still_runs(self):
-        """additional_exclude_cols=None (the default) is handled."""
-        result = self._run(self._make_data().drop(columns=["GermplasmNum"]), None)
+    @pytest.mark.parametrize("no_exclusions", [None, []])
+    def test_no_exclusions_configured_still_runs(self, no_exclusions):
+        """None (the default) and an empty list both mean no exclusions."""
+        result = self._run(
+            self._make_data().drop(columns=["GermplasmNum"]), no_exclusions
+        )
 
         method_result = result.metadata["outlier_results"]["mahalanobis"]
         assert method_result.get("error") is None
+        assert method_result["feature_names"] == self.TRAIT_COLS
         assert 7 in list(method_result["outlier_indices"])
