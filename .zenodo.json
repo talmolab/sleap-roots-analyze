@@ -5,7 +5,7 @@
   "license": "GPL-3.0-or-later",
   "creators": [
     {"name": "Berrigan, Elizabeth", "affiliation": "Salk Institute for Biological Studies"},
-    {"name": "Gao, Evelyn"},
+    {"name": "Gao, Evelyn", "affiliation": "University of Chicago"},
     {"name": "Pereira, Talmo", "affiliation": "Salk Institute for Biological Studies"},
     {"name": "Busch, Wolfgang", "affiliation": "Salk Institute for Biological Studies"}
   ],
