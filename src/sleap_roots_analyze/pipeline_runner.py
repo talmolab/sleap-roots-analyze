@@ -542,6 +542,41 @@ class PipelineRunner:
 
         self.run_results["viz"][result_key] = result
 
+    def _redirect_heritability_path(
+        self,
+        content: str,
+        config: dict[str, Any],
+        exp: str,
+        qc_output: Path,
+    ) -> str:
+        """Point an explicit ``exp{N}_heritability_path`` at the fresh QC run.
+
+        When run-all redirects ``exp{N}_data_path`` to a new QC output, an
+        explicit heritability path would otherwise keep pointing at an older
+        run, pairing fresh data with stale estimates. An unset key needs no
+        change: the default lookup follows the data path.
+
+        Args:
+            content: The cross-platform YAML content.
+            config: The parsed cross-platform config.
+            exp: ``"exp1"`` or ``"exp2"``.
+            qc_output: The fresh QC run directory for this experiment.
+
+        Returns:
+            The YAML content, updated if the key was set.
+        """
+        key = f"{exp}_heritability_path"
+        if not config.get(key):
+            return content
+        filename = "08_heritability_results.csv"
+        new_dir = qc_output / "data"
+        if not (new_dir / filename).exists() and (qc_output / filename).exists():
+            new_dir = qc_output
+        print(f"  Updated {key} -> {new_dir / filename}")
+        return self._update_yaml_path_preserving_structure(
+            content, key, new_dir, filename
+        )
+
     def _update_cross_platform_config(
         self,
         config_path: Path,
@@ -603,6 +638,9 @@ class PipelineRunner:
                         f"  Updated exp1_data_path -> {qc_output / original_filename}"
                     )
                     updated = True
+                    updated_content = self._redirect_heritability_path(
+                        updated_content, config, "exp1", qc_output
+                    )
 
         # Update exp2 path
         exp2_qc = mapping.get("exp2")
@@ -634,6 +672,9 @@ class PipelineRunner:
                         f"  Updated exp2_data_path -> {qc_output / original_filename}"
                     )
                     updated = True
+                    updated_content = self._redirect_heritability_path(
+                        updated_content, config, "exp2", qc_output
+                    )
 
         if not updated:
             return None

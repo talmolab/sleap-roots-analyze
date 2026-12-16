@@ -57,10 +57,22 @@ An experiment that is not clustered needs no table, and a path set for it is ign
 
 ## Decision 4: selection rule
 
-Within a cluster, highest score wins; NaN/missing ranks below every real value; ties
-break alphabetically. If no trait in a cluster has a score, the alphabetically first
-trait is chosen and the cluster is named in the warning. Negative or zero H² values are
-ordinary scores (a trait with H² = 0 still beats a trait with no estimate).
+Within a cluster, highest score wins; a missing, NaN or infinite score ranks below every
+real value; ties break alphabetically. If no trait in a cluster has a score, the
+alphabetically first trait is chosen.
+
+The QC pipeline clamps entry-mean H² to [0, 1], and boundary fits and constant traits are
+reported as exactly 0. So exact ties at 0 are possible within a cluster and go to the
+alphabetical tie-break, and a trait with H² = 0 outranks one whose model failed (NaN).
+Near-ties are decided by the estimates as given; at small numbers of genotypes the
+standard error of H² is large, so the choice between two traits with similar H² carries
+little information. That is acceptable: such traits are near-equivalent by this
+criterion.
+
+A degraded selection must be visible. The traits with no estimate are named in a warning
+and listed in step metadata (`exp{N}_traits_without_heritability`), which reaches the
+pipeline summary. A table with no usable estimate for any of the experiment's traits is
+an error, as is a table that lists a trait twice.
 
 ## Decision 5: the cluster table records the criterion
 
@@ -75,7 +87,26 @@ ordinary scores (a trait with H² = 0 still beats a trait with no estimate).
 Results of existing configurations do not change. Analyses that want the unit-free rule
 set `trait_representative_metric: heritability`.
 
+## Decision 7: run-all redirects an explicit table path
+
+`run-all` rewrites `exp{N}_data_path` to the QC run it has just produced. An explicit
+`exp{N}_heritability_path` is rewritten the same way, to that run's
+`data/08_heritability_results.csv`. Leaving it would pair fresh data with an older run's
+estimates, with no error because the old file still exists.
+
+## Alternative considered: cluster medoid
+
+Choosing the trait with the highest mean |r| to the rest of its cluster is also unit-free,
+uses the same genotypes as the clustering and needs no external table. It selects the most
+central trait, not the most reliably measured one, so it answers a different question than
+#238 asks. It could be added later as a third metric value without changing this design.
+
 ## Risks
+
+- **The H² population differs from the cross-platform population.** The QC table is
+  estimated on all of an experiment's genotypes and replicates. Clustering and correlation
+  use only the genotypes common to both experiments, which can be a small subset. H² ranks
+  traits by reliability in the full experiment; it is not re-estimated on the subset.
 
 - **Correlation and prediction paths can pick different representatives** when the metric
   is `"heritability"`, because prediction stays on variance. Documented in the config

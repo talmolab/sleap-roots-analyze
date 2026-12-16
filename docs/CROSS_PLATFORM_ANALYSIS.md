@@ -1111,9 +1111,11 @@ bar chart (mean observed vs. mean null).
   `pca.fit_pca()`, with `StandardScaler` applied first and `random_state=42`
   fixed) is **not user-configurable** in this tier — no `PCAConfig` exists on
   this pipeline.
-- `representative_selection_metric` only supports `"variance"` in this tier;
-  `"heritability"`-based representative selection is not yet implemented
-  (`select_cluster_representatives` has no metric parameter to select by it).
+- `representative_selection_metric` only supports `"variance"` in this tier.
+  The correlation path can select cluster representatives by heritability
+  (`trait_representative_metric: heritability` on the cross-platform config),
+  but the prediction step does not, so with that setting the two paths can
+  keep different representatives.
 - `blup_refit_per_fold` is present in the config schema (for forward
   compatibility with a future heritability-based
   `representative_selection_metric`) but is currently inert — no valid

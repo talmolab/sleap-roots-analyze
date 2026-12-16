@@ -75,7 +75,7 @@ The system SHALL provide a function `select_cluster_representatives(df, clusters
    - `"variance"`: variance of the trait across genotypes, computed from `df`
    - `"heritability"`: the trait's value in `scores`, a mapping of trait name to entry-mean H² supplied by the caller
 2. **Select representative**: Trait with the highest score
-3. **Missing scores**: A trait whose score is NaN or absent from `scores` ranks below every trait that has a score
+3. **Missing scores**: A trait whose score is NaN, infinite or absent from `scores` ranks below every trait that has a score
 4. **Tie-breaking**: If scores are equal, select alphabetically first trait
 5. **Return**: List of representative trait names (one per cluster)
 
@@ -160,7 +160,7 @@ The system SHALL provide a pipeline step `ReduceTraitRedundancyStep` that reduce
 
 **Outputs**:
 - `data`: Dict with reduced trait DataFrames and updated trait lists
-- `metadata`: Reduction statistics (original count, reduced count, method), the representative metric and, when a heritability table was used, its resolved path
+- `metadata`: Reduction statistics (original count, reduced count, method), the representative metric and, when a heritability table was used, its absolute path and the list of the experiment's traits that had no estimate
 - `files_generated`: Path to `trait_clusters.csv`
 
 #### Scenario: Reduction step produces correct metadata
@@ -239,6 +239,12 @@ The system SHALL provide a pipeline step `ReduceTraitRedundancyStep` that reduce
 - **THEN** a ValueError is raised naming the missing column and the file
 - **WHEN** none of the experiment's traits appear in the table's `trait` column
 - **THEN** a ValueError is raised stating that the table does not match the experiment's data
+- **WHEN** the table lists a trait more than once
+- **THEN** a ValueError is raised naming the repeated traits
+- **WHEN** the experiment's traits appear in the table but none has a finite numeric `heritability`
+- **THEN** a ValueError is raised and no representatives are selected
+- **WHEN** the table file is empty
+- **THEN** a ValueError is raised naming the file
 
 #### Scenario: Traits without an estimate are reported
 
@@ -246,6 +252,7 @@ The system SHALL provide a pipeline step `ReduceTraitRedundancyStep` that reduce
 - **WHEN** ReduceTraitRedundancyStep executes with metric "heritability"
 - **THEN** the step completes
 - **AND** a warning names the traits with no estimate
+- **AND** metadata lists them under `exp{N}_traits_without_heritability`
 - **AND** those traits have NaN `selection_score` and rank last within their clusters
 
 #### Scenario: Table required only for clustered experiments
@@ -254,3 +261,129 @@ The system SHALL provide a pipeline step `ReduceTraitRedundancyStep` that reduce
 - **AND** no heritability table exists for exp1
 - **WHEN** ReduceTraitRedundancyStep executes
 - **THEN** the step completes without error
+
+### Requirement: Cross-Platform Prediction Configuration
+
+The system SHALL provide a `PredictionConfig` dataclass (nested as the `prediction` field on
+`CrossPlatformConfig`) with the following parameters:
+
+- `enabled`: bool, default `False`. When `False`, `__post_init__` SHALL perform no validation at
+  all (not even structural checks on other fields), so every existing `CrossPlatformConfig` that
+  predates this requirement remains valid unchanged.
+- `predictor_source`: `"blup"` or `"genotype_means"`, default `"blup"`.
+- `reduction_method`: the primary dimensionality-reduction method passed to `logo_cv_predict`
+  (`"pls_latent"`, `"representatives"`, or `"pc1"`), default `"pls_latent"`.
+- `comparison_methods`: list of additional reduction methods for robustness reporting, each drawn
+  from the same `{"pls_latent", "representatives", "pc1"}` set as `reduction_method`, default
+  `["representatives"]`. SHALL NOT contain `reduction_method`'s own value (would silently produce
+  two methods writing to the same output file).
+- `representative_selection_metric`: `"variance"` only for this tier. `"heritability"` is not a
+  valid value here — the prediction step calls `select_cluster_representatives` with its default
+  `"variance"` metric. Heritability-based selection is available to the correlation path only,
+  through `CrossPlatformConfig.trait_representative_metric`.
+- `platform_pairs`: list of `{"source": str, "target": str}` dicts, default empty. When
+  `enabled=True`, SHALL contain **exactly one** entry (not zero, not more than one) naming which of
+  the enclosing `CrossPlatformConfig`'s `exp1_name`/`exp2_name` is the predictor and which is
+  predicted.
+- `blup_refit_per_fold`: bool, default `False`. Present in the schema for forward compatibility with
+  a future heritability-based `representative_selection_metric`, but currently inert in this tier —
+  no valid `representative_selection_metric` value triggers any auto-force or validation on it.
+- `source_blup_path` / `target_blup_path`: `Optional[str]`, default `None`. Required and
+  existence-checked on disk only when `enabled=True` and `predictor_source="blup"`. Not required
+  when `predictor_source="genotype_means"`.
+- `visualize`: bool, default `False`. Gates whether `VisualizePredictionStep` (see the Visualize
+  Cross-Platform Prediction Pipeline Step requirement) is added to `CrossPlatformPipeline`.
+  Requires `enabled=True` — validated in `CrossPlatformConfig.__post_init__` (see below), since
+  visualization has nothing to visualize without a prior prediction run.
+- `n_permutations`: int, default `1000`. Number of shuffled-label permutations `permutation_test()`
+  draws per (target, method) combination when `visualize=True`. Only meaningful (and only
+  validated) when `visualize=True`.
+- `permutation_random_state`: int, default `42`. Seed for the permutation shuffles.
+- `permutation_n_jobs`: int, default `8`. Number of `joblib.Parallel` workers `VisualizePredictionStep`
+  uses to parallelize permutation testing across independent prediction targets.
+
+`PredictionConfig.__post_init__` SHALL raise `ValueError` (not a new exception type) for any
+validation failure, matching every other config dataclass's existing convention in this codebase.
+`CrossPlatformConfig.__post_init__` SHALL additionally raise `ValueError` when
+`prediction.visualize=True` and `prediction.enabled=False`.
+
+#### Scenario: Validation is a full no-op when disabled
+
+- **WHEN** `PredictionConfig(enabled=False, predictor_source="not_a_real_value",
+  source_blup_path="/does/not/exist")` is constructed
+- **THEN** no exception SHALL be raised
+
+#### Scenario: Invalid enum field rejected when enabled
+
+- **GIVEN** `enabled=True`
+- **WHEN** `predictor_source`, `reduction_method`, `representative_selection_metric`, or any entry
+  in `comparison_methods` is not one of its documented valid values
+- **THEN** `ValueError` SHALL be raised naming the invalid field and value
+
+#### Scenario: heritability metric is rejected, not accepted, in this tier
+
+- **GIVEN** `enabled=True`
+- **WHEN** `representative_selection_metric="heritability"`
+- **THEN** `ValueError` SHALL be raised (same as any other invalid enum value) — this tier only
+  supports `"variance"`
+
+#### Scenario: comparison_methods rejects a duplicate of reduction_method
+
+- **GIVEN** `enabled=True, reduction_method="pls_latent"`
+- **WHEN** `comparison_methods` contains `"pls_latent"`
+- **THEN** `ValueError` SHALL be raised at construction time
+
+#### Scenario: comparison_methods rejects a duplicate entry within itself
+
+- **GIVEN** `enabled=True`
+- **WHEN** `comparison_methods` contains the same method twice (e.g.
+  `["representatives", "representatives"]`), independent of `reduction_method`'s value
+- **THEN** `ValueError` SHALL be raised at construction time (the same silent output-overwrite risk
+  as the cross-field case above, just self-inflicted within the list)
+
+#### Scenario: blup predictor_source requires resolvable paths (pre-flight guard)
+
+- **GIVEN** `enabled=True, predictor_source="blup"`
+- **WHEN** `source_blup_path` or `target_blup_path` does not resolve to an existing file
+- **THEN** `ValueError` SHALL be raised at config-construction time, before any pipeline step runs
+
+#### Scenario: genotype_means predictor_source does not require BLUP paths
+
+- **GIVEN** `enabled=True, predictor_source="genotype_means"`
+- **WHEN** `source_blup_path` and `target_blup_path` are both `None`
+- **THEN** no exception SHALL be raised
+
+#### Scenario: visualize=True requires enabled=True
+
+- **GIVEN** `prediction.visualize=True` on a `CrossPlatformConfig`
+- **WHEN** `prediction.enabled=False`
+- **THEN** `CrossPlatformConfig.__post_init__` SHALL raise `ValueError`
+
+#### Scenario: visualize field validation is skipped when visualize is False
+
+- **GIVEN** `enabled=True, visualize=False`
+- **WHEN** `n_permutations` is set to an invalid value (e.g. `0` or negative)
+- **THEN** no exception SHALL be raised from `PredictionConfig`/`CrossPlatformConfig`
+  construction — `n_permutations` is only meaningful, and only validated, when `visualize=True`
+
+#### Scenario: n_permutations must be positive when visualize is True
+
+- **GIVEN** `enabled=True, visualize=True`
+- **WHEN** `n_permutations <= 0`
+- **THEN** `ValueError` SHALL be raised at construction time
+
+#### Scenario: permutation_n_jobs must be positive when visualize is True
+
+- **GIVEN** `enabled=True, visualize=True`
+- **WHEN** `permutation_n_jobs <= 0`
+- **THEN** `ValueError` SHALL be raised at construction time naming the field, rather than
+  surfacing `joblib.Parallel`'s own raw `ValueError` for a non-positive `n_jobs` deep inside
+  `VisualizePredictionStep`
+
+#### Scenario: permutation_random_state must be a valid seed when visualize is True
+
+- **GIVEN** `enabled=True, visualize=True`
+- **WHEN** `permutation_random_state` is not a non-negative integer (e.g. negative, or not an
+  `int`)
+- **THEN** `ValueError` SHALL be raised at construction time naming the field, rather than
+  surfacing `numpy.random.SeedSequence`'s own raw error deep inside `VisualizePredictionStep`

@@ -48,3 +48,20 @@
 - [x] 4.1 `openspec validate update-cluster-representative-metric --strict`.
 - [x] 4.2 Black, Ruff, mypy baseline unchanged or reduced.
 - [x] 4.3 Full local suite including slow and integration tests.
+
+## 5. Review follow-ups (PR #245)
+
+- [x] 5.1 Table hardening: duplicate trait rows, no usable estimate, and an empty file are
+      errors; infinite values count as no estimate; trait names are stripped; a blank
+      explicit path means unset; the explicit-path error says the path does not exist.
+- [x] 5.2 Traits without an estimate are listed in step metadata; the warning is capped at
+      ten names; the stored table path is absolute.
+- [x] 5.3 `_cluster_experiment` takes the metric explicitly (no inference from `scores`).
+- [x] 5.4 `run-all` redirects an explicit `exp{N}_heritability_path` to the fresh QC run.
+- [x] 5.5 Stale "has no metric parameter" text corrected in the `PredictionConfig` error,
+      `docs/CROSS_PLATFORM_ANALYSIS.md` and the prediction-configuration requirement.
+- [x] 5.6 Tests: discriminating exp1 fixture; `target="exp1"`; explicit paths for both
+      experiments; decoy table under the variance metric; both default paths and the file
+      name asserted in error messages; a whole-pipeline run; a run-all redirection test.
+- [x] 5.7 Design notes: H² clamping and ties, the population difference, the medoid
+      alternative.

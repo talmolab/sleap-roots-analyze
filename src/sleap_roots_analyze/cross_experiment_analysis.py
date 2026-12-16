@@ -1980,8 +1980,9 @@ def select_cluster_representatives(
       name to entry-mean heritability supplied by the caller. This is
       unit-free. The function neither reads files nor computes heritability.
 
-    A trait whose score is NaN or missing ranks below every trait that has a
-    score. Tie-breaking: alphabetically first trait name.
+    A trait whose score is NaN, infinite or missing ranks below every trait
+    that has a score. Tie-breaking: alphabetically first trait name (exact
+    equality only; scores that differ by any amount are not ties).
 
     Args:
         df: DataFrame with traits as columns and genotypes as rows.
@@ -2037,7 +2038,11 @@ def select_cluster_representatives(
                 score = df[trait].var(skipna=True)
             else:
                 score = scores.get(trait, np.nan)
-            trait_scores[trait] = float(score) if not pd.isna(score) else float("-inf")
+            trait_scores[trait] = (
+                float(score)
+                if not pd.isna(score) and np.isfinite(score)
+                else float("-inf")
+            )
 
         # Find trait(s) with maximum score
         max_score = max(trait_scores.values())

@@ -89,6 +89,14 @@ class TestSelectClusterRepresentativesMetric:
         )
         assert reps == ["A"]
 
+    def test_infinite_score_ranks_last(self):
+        """Infinite score ranks last."""
+        df = pd.DataFrame({t: [1.0, 2.0, 3.0] for t in "AB"})
+        reps = select_cluster_representatives(
+            df, {0: ["A", "B"]}, metric="heritability", scores={"A": np.inf, "B": 0.1}
+        )
+        assert reps == ["B"]
+
     def test_negative_score_beats_missing(self):
         """Negative score beats missing."""
         df = pd.DataFrame({t: [1.0, 2.0, 3.0] for t in "AB"})
@@ -249,8 +257,8 @@ def prev_result():
     exp1_df = pd.DataFrame(
         {
             "genotype": genotypes,
-            "Yield": base + rng.normal(0, 0.1, n),
-            "Yield_kg": (base + rng.normal(0, 0.1, n)) * 1000.0,
+            "Yield_g": (base + rng.normal(0, 0.1, n)) * 1000.0,
+            "Yield_t": (base + rng.normal(0, 0.1, n)) / 1000.0,
         }
     )
     return StepResult(
@@ -258,13 +266,16 @@ def prev_result():
         metadata={
             "exp1_name": "Exp1",
             "exp2_name": "Exp2",
-            "exp1_trait_names": ["Yield", "Yield_kg"],
+            "exp1_trait_names": ["Yield_g", "Yield_t"],
             "exp2_trait_names": ["Len_mm", "Len_m", "Area", "Loner"],
         },
     )
 
 
 EXP2_H2 = {"Len_mm": 0.55, "Len_m": 0.90, "Area": 0.40, "Loner": 0.20}
+# In both experiments the trait with the highest heritability is neither the
+# highest-variance trait (Area, Yield_g) nor the alphabetically first one.
+EXP1_H2 = {"Yield_g": 0.30, "Yield_t": 0.70}
 
 
 def _write_h2(path: Path, scores: dict, **extra_cols) -> Path:
@@ -288,7 +299,9 @@ class TestReduceTraitRedundancyStepRepresentativeMetric:
 
     def test_variance_metric_unchanged_and_reads_no_table(self, prev_result, tmp_path):
         """Variance metric unchanged and reads no table."""
-        config = _config(tmp_path)  # no heritability table exists anywhere
+        config = _config(tmp_path)
+        # A table that would change the choice is present and must be ignored.
+        _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
         result = _run(config, prev_result, tmp_path / "run")
 
         # Area has the largest raw variance in the cluster.
@@ -386,7 +399,9 @@ class TestReduceTraitRedundancyStepRepresentativeMetric:
 
         message = str(excinfo.value)
         assert "exp2_heritability_path" in message
-        assert str(Path("data") / H2_FILE) in message
+        exp2_dir = tmp_path / "exp2"
+        assert str(exp2_dir / "data" / H2_FILE) in message
+        assert str(exp2_dir / H2_FILE) in message
         assert not (tmp_path / "run" / "exp2_trait_clusters.csv").exists()
 
     @pytest.mark.parametrize("missing", ["trait", "heritability"])
@@ -395,8 +410,9 @@ class TestReduceTraitRedundancyStepRepresentativeMetric:
         config = _config(tmp_path, trait_representative_metric="heritability")
         path = _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
         pd.read_csv(path).drop(columns=[missing]).to_csv(path, index=False)
-        with pytest.raises(ValueError, match=missing):
+        with pytest.raises(ValueError, match=missing) as excinfo:
             _run(config, prev_result, tmp_path / "run")
+        assert str(path) in str(excinfo.value)
 
     def test_table_with_no_matching_traits_is_an_error(self, prev_result, tmp_path):
         """Table with no matching traits is an error."""
@@ -423,6 +439,7 @@ class TestReduceTraitRedundancyStepRepresentativeMetric:
         by_trait = clusters.set_index("trait")
         assert np.isnan(by_trait.loc["Area", "selection_score"])
         assert np.isnan(by_trait.loc["Len_m", "selection_score"])
+        assert result.metadata["exp2_traits_without_heritability"] == ["Len_m", "Area"]
 
     def test_nan_heritability_ranks_last(self, prev_result, tmp_path):
         """Nan heritability ranks last."""
@@ -440,7 +457,7 @@ class TestReduceTraitRedundancyStepRepresentativeMetric:
         _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
         result = _run(config, prev_result, tmp_path / "run")
 
-        assert result.metadata["exp1_trait_names"] == ["Yield", "Yield_kg"]
+        assert result.metadata["exp1_trait_names"] == ["Yield_g", "Yield_t"]
         assert "exp1_heritability_path" not in result.metadata
 
     def test_both_experiments_use_their_own_tables(self, prev_result, tmp_path):
@@ -450,14 +467,141 @@ class TestReduceTraitRedundancyStepRepresentativeMetric:
             trait_representative_metric="heritability",
             trait_reduction_target="both",
         )
-        _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
-        _write_h2(tmp_path / "exp1" / "data" / H2_FILE, {"Yield": 0.7, "Yield_kg": 0.3})
+        h2_exp2 = _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
+        h2_exp1 = _write_h2(tmp_path / "exp1" / "data" / H2_FILE, EXP1_H2)
         result = _run(config, prev_result, tmp_path / "run")
 
-        # Yield_kg has the larger variance; Yield has the higher heritability.
-        assert result.metadata["exp1_trait_names"] == ["Yield"]
+        assert result.metadata["exp1_trait_names"] == ["Yield_t"]
         assert result.metadata["exp2_trait_names"] == ["Len_m", "Loner"]
-        assert "exp1_heritability_path" in result.metadata
+        assert Path(result.metadata["exp1_heritability_path"]) == h2_exp1
+        assert Path(result.metadata["exp2_heritability_path"]) == h2_exp2
+        assert result.metadata["exp1_traits_without_heritability"] == []
+        assert result.metadata["exp2_traits_without_heritability"] == []
+
+        exp1_clusters = pd.read_csv(tmp_path / "run" / "exp1_trait_clusters.csv")
+        assert (exp1_clusters["selection_metric"] == "heritability").all()
+
+    def test_explicit_paths_for_both_experiments(self, prev_result, tmp_path):
+        """Each explicit path is used for its own experiment."""
+        h2_exp1 = _write_h2(tmp_path / "tables" / "first.csv", EXP1_H2)
+        h2_exp2 = _write_h2(tmp_path / "tables" / "second.csv", EXP2_H2)
+        config = _config(
+            tmp_path,
+            trait_representative_metric="heritability",
+            trait_reduction_target="both",
+            exp1_heritability_path=str(h2_exp1),
+            exp2_heritability_path=str(h2_exp2),
+        )
+        result = _run(config, prev_result, tmp_path / "run")
+
+        assert result.metadata["exp1_trait_names"] == ["Yield_t"]
+        assert result.metadata["exp2_trait_names"] == ["Len_m", "Loner"]
+        assert Path(result.metadata["exp1_heritability_path"]) == h2_exp1
+        assert Path(result.metadata["exp2_heritability_path"]) == h2_exp2
+
+    def test_target_exp1_selects_by_heritability(self, prev_result, tmp_path):
+        """Clustering only exp1 uses exp1's table and needs none for exp2."""
+        config = _config(
+            tmp_path,
+            trait_representative_metric="heritability",
+            trait_reduction_target="exp1",
+        )
+        _write_h2(tmp_path / "exp1" / "data" / H2_FILE, EXP1_H2)
+        result = _run(config, prev_result, tmp_path / "run")
+
+        assert result.metadata["exp1_trait_names"] == ["Yield_t"]
+        assert len(result.metadata["exp2_trait_names"]) == 4
+        assert "exp2_heritability_path" not in result.metadata
+
+    def test_target_exp1_without_table_is_an_error(self, prev_result, tmp_path):
+        """A missing exp1 table is an error when exp1 is the one clustered."""
+        config = _config(
+            tmp_path,
+            trait_representative_metric="heritability",
+            trait_reduction_target="exp1",
+        )
+        _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
+        with pytest.raises(FileNotFoundError, match="exp1_heritability_path"):
+            _run(config, prev_result, tmp_path / "run")
+
+    def test_duplicate_trait_rows_are_an_error(self, prev_result, tmp_path):
+        """A trait listed twice has no single heritability."""
+        config = _config(tmp_path, trait_representative_metric="heritability")
+        path = _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
+        table = pd.read_csv(path)
+        extra = pd.DataFrame({"trait": ["Len_m"], "heritability": [0.1]})
+        pd.concat([table, extra]).to_csv(path, index=False)
+        with pytest.raises(ValueError, match="more than once.*Len_m"):
+            _run(config, prev_result, tmp_path / "run")
+
+    @pytest.mark.parametrize("value", [np.nan, "not a number", np.inf])
+    def test_table_with_no_usable_estimates_is_an_error(
+        self, prev_result, tmp_path, value
+    ):
+        """Names match but no value is usable: error, not an alphabetical pick."""
+        config = _config(tmp_path, trait_representative_metric="heritability")
+        _write_h2(tmp_path / "exp2" / "data" / H2_FILE, {t: value for t in EXP2_H2})
+        with pytest.raises(ValueError, match="no usable heritability"):
+            _run(config, prev_result, tmp_path / "run")
+        assert not (tmp_path / "run" / "exp2_trait_clusters.csv").exists()
+
+    def test_empty_table_file_is_an_error_naming_the_file(self, prev_result, tmp_path):
+        """A zero-byte table gives a clear error."""
+        config = _config(tmp_path, trait_representative_metric="heritability")
+        path = tmp_path / "exp2" / "data" / H2_FILE
+        path.parent.mkdir(parents=True)
+        path.touch()
+        with pytest.raises(ValueError, match="is empty") as excinfo:
+            _run(config, prev_result, tmp_path / "run")
+        assert H2_FILE in str(excinfo.value)
+
+    def test_infinite_estimate_ranks_last(self, prev_result, tmp_path):
+        """An infinite value is not a heritability and cannot win a cluster."""
+        config = _config(tmp_path, trait_representative_metric="heritability")
+        _write_h2(tmp_path / "exp2" / "data" / H2_FILE, {**EXP2_H2, "Area": np.inf})
+        result = _run(config, prev_result, tmp_path / "run")
+
+        assert result.metadata["exp2_trait_names"] == ["Len_m", "Loner"]
+        assert result.metadata["exp2_traits_without_heritability"] == ["Area"]
+
+    def test_trait_names_are_stripped(self, prev_result, tmp_path):
+        """Surrounding whitespace in the table's trait column is ignored."""
+        config = _config(tmp_path, trait_representative_metric="heritability")
+        padded = {f"  {t} ": h2 for t, h2 in EXP2_H2.items()}
+        _write_h2(tmp_path / "exp2" / "data" / H2_FILE, padded)
+        result = _run(config, prev_result, tmp_path / "run")
+
+        assert result.metadata["exp2_trait_names"] == ["Len_m", "Loner"]
+        assert result.metadata["exp2_traits_without_heritability"] == []
+
+    def test_blank_explicit_path_means_unset(self, prev_result, tmp_path):
+        """An empty string from YAML falls through to the default lookup."""
+        config = _config(
+            tmp_path,
+            trait_representative_metric="heritability",
+            exp2_heritability_path="",
+        )
+        h2_path = _write_h2(tmp_path / "exp2" / "data" / H2_FILE, EXP2_H2)
+        result = _run(config, prev_result, tmp_path / "run")
+
+        assert Path(result.metadata["exp2_heritability_path"]) == h2_path
+
+    def test_long_missing_list_is_truncated_in_the_warning(self, tmp_path, caplog):
+        """The warning names at most ten traits and counts the rest."""
+        from sleap_roots_analyze.pipeline.steps.reduce_trait_redundancy import (
+            load_heritability_scores,
+        )
+
+        traits = [f"T{i:02d}" for i in range(30)]
+        path = _write_h2(tmp_path / "h2.csv", {"T00": 0.5})
+        with caplog.at_level(logging.WARNING):
+            scores = load_heritability_scores(path, traits, "exp2")
+
+        assert scores == {"T00": 0.5}
+        text = " ".join(r.getMessage() for r in caplog.records)
+        assert "29 of 30" in text
+        assert "T10" in text and "T11" not in text
+        assert "19 more" in text
 
     def test_method_none_reads_no_table(self, prev_result, tmp_path):
         """Method none reads no table."""
@@ -471,3 +615,136 @@ class TestReduceTraitRedundancyStepRepresentativeMetric:
 
         assert result.metadata["trait_reduction_method"] == "none"
         assert len(result.metadata["exp2_trait_names"]) == 4
+
+
+# ============================================================================
+# Whole pipeline, and run-all
+# ============================================================================
+
+
+def _write_qc_run(run_dir: Path, traits: dict, h2: dict, seed: int) -> Path:
+    """Write a minimal QC run: per-plant data file plus data/ heritability table."""
+    rng = np.random.default_rng(seed)
+    genotype_values = np.linspace(80.0, 120.0, 20)
+    rows = []
+    for index, value in enumerate(genotype_values):
+        for rep in range(4):
+            row = {"Genotype": f"G{index}", "Barcode": f"G{index}_{rep}"}
+            for trait, (scale, shared) in traits.items():
+                signal = value if shared else rng.normal(100.0, 10.0)
+                row[trait] = (signal + rng.normal(0.0, 0.2)) * scale
+            rows.append(row)
+    run_dir.mkdir(parents=True)
+    data_path = run_dir / "07_data_outliers_removed.csv"
+    pd.DataFrame(rows).to_csv(data_path, index=False)
+    _write_h2(run_dir / "data" / H2_FILE, h2)
+    return data_path
+
+
+def test_pipeline_correlates_heritability_selected_representatives(tmp_path):
+    """Load -> reduce -> correlate with the metric set, through the pipeline."""
+    from sleap_roots_analyze.pipeline.pipelines.cross_platform_pipeline import (
+        CrossPlatformPipeline,
+    )
+
+    exp1_path = _write_qc_run(
+        tmp_path / "qc1",
+        {"Yield_g": (1000.0, True), "Yield_t": (0.001, True)},
+        EXP1_H2,
+        seed=1,
+    )
+    exp2_path = _write_qc_run(
+        tmp_path / "qc2",
+        {
+            "Len_mm": (1.0, True),
+            "Len_m": (0.001, True),
+            "Area": (50.0, True),
+            "Loner": (1.0, False),
+        },
+        EXP2_H2,
+        seed=2,
+    )
+    config = CrossPlatformConfig(
+        exp1_data_path=str(exp1_path),
+        exp1_name="Exp One",
+        exp1_genotype_col="Genotype",
+        exp2_data_path=str(exp2_path),
+        exp2_name="Exp Two",
+        exp2_genotype_col="Genotype",
+        exp1_exclude_cols=["Barcode"],
+        exp2_exclude_cols=["Barcode"],
+        trait_reduction_method="clustering",
+        trait_reduction_target="both",
+        trait_representative_metric="heritability",
+        top_n_joint_plots=1,
+        top_n_boxplots=1,
+    )
+    pipeline = CrossPlatformPipeline(config=config, output_dir=tmp_path / "out")
+    pipeline.run()
+
+    correlations = pd.read_csv(pipeline.run_dir / "cross_platform_correlations.csv")
+    assert set(correlations["exp1_trait"]) == {"Yield_t"}
+    assert set(correlations["exp2_trait"]) == {"Len_m", "Loner"}
+
+    summary = (pipeline.run_dir / "pipeline_summary.json").read_text(encoding="utf-8")
+    assert '"trait_representative_metric": "heritability"' in summary
+    assert "exp1_heritability_path" in summary
+
+
+def test_run_all_redirects_explicit_heritability_path(tmp_path):
+    """run-all points an explicit table path at the fresh QC run, like the data."""
+    from sleap_roots_analyze.pipeline_runner import PipelineRunner
+
+    manifest_path = tmp_path / "manifest.yaml"
+    manifest_path.write_text(
+        """run_name: Test
+qc_configs: []
+cross_platform_configs:
+  - cross_platform/test.yaml
+qc_mapping:
+  cross_platform/test.yaml:
+    exp1: qc/exp1.yaml
+    exp2: qc/exp2.yaml
+""",
+        encoding="utf-8",
+    )
+    config_dir = tmp_path / "cross_platform"
+    config_dir.mkdir()
+    config_path = config_dir / "test.yaml"
+    config_path.write_text(
+        """exp1_data_path: "old/qc/exp1/07_data_outliers_removed.csv"
+exp1_name: "Experiment 1"
+exp1_genotype_col: "Genotype"
+exp1_heritability_path: "old/qc/exp1/data/08_heritability_results.csv"
+exp2_data_path: "old/qc/exp2/07_data_outliers_removed.csv"
+exp2_name: "Experiment 2"
+exp2_genotype_col: "Genotype"
+trait_representative_metric: "heritability"
+""",
+        encoding="utf-8",
+    )
+    runner = PipelineRunner(manifest_path, output_dir=tmp_path / "runs")
+    outputs = {}
+    for exp in ("exp1", "exp2"):
+        qc_output = tmp_path / "runs" / runner.run_timestamp / "qc" / f"{exp}_run"
+        (qc_output / "data").mkdir(parents=True)
+        (qc_output / "07_data_outliers_removed.csv").write_text("a,b\n1,2")
+        (qc_output / "data" / H2_FILE).write_text("trait,heritability\na,0.5")
+        outputs[exp] = qc_output
+    runner.qc_outputs = {
+        "qc/exp1.yaml": outputs["exp1"],
+        "qc/exp2.yaml": outputs["exp2"],
+    }
+    (runner.run_dir / "cross_platform").mkdir(parents=True)
+
+    updated_path = runner._update_cross_platform_config(
+        config_path, "cross_platform/test.yaml", runner.manifest.get("qc_mapping", {})
+    )
+
+    assert updated_path is not None
+    updated = load_cross_platform_config(updated_path)
+    assert Path(updated.exp1_heritability_path) == outputs["exp1"] / "data" / H2_FILE
+    assert Path(updated.exp1_data_path).parent == outputs["exp1"]
+    # exp2 had no explicit path; the default lookup follows its data path.
+    assert updated.exp2_heritability_path is None
+    assert "old/qc" not in updated_path.read_text(encoding="utf-8")

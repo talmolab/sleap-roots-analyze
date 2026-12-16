@@ -39,8 +39,11 @@ as the cleaned data the cross-platform pipeline loads.
   clusters and passes the scores through. It raises a clear error, with the paths it
   tried, when the metric is `"heritability"` and no table is found, when the table lacks
   the `trait` or `heritability` column, or when none of the experiment's traits appear in
-  it. There is **no silent fallback to variance**. A partial match logs a warning naming
-  the traits with no estimate.
+  it, has no usable estimate for any of them, or lists a trait twice. There is **no silent
+  fallback to variance**. A partial match logs a warning naming the traits with no
+  estimate and lists them in step metadata.
+- **`run-all`** redirects an explicit `exp{N}_heritability_path` to the fresh QC run, as it
+  already does for `exp{N}_data_path`.
 - **Cluster membership file** (`exp{1,2}_trait_clusters.csv`) keeps its `variance` column
   and gains `selection_metric` and `selection_score`, so the file records why each
   representative was chosen. Step metadata records the metric and the resolved table path.
@@ -65,10 +68,11 @@ as the cleaned data the cross-platform pipeline loads.
 
 - **Affected spec:** `cross-platform-analysis` (MODIFIED: "Trait Redundancy Reduction
   Configuration", "Cluster Representative Selection", "Reduce Trait Redundancy Pipeline
-  Step").
+  Step", and one sentence of "Cross-Platform Prediction Configuration" that said
+  `select_cluster_representatives` has no metric parameter).
 - **Affected code:** `cross_experiment_analysis.py` (`select_cluster_representatives`),
   `pipeline/steps/reduce_trait_redundancy.py`, `pipeline/config/components.py`
-  (`CrossPlatformConfig`), config loading/validation for the three new keys.
+  (`CrossPlatformConfig`), `pipeline_runner.py` (run-all path redirection).
 - **Outputs:** two new columns in `exp{1,2}_trait_clusters.csv` for every clustering run,
   including under the default metric. The committed expected outputs under
   `tests/fixtures/real/` are static snapshots of earlier runs that no test regenerates

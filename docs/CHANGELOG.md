@@ -17,8 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `"heritability"`, each clustered experiment's H² is read from its QC run's
   `08_heritability_results.csv` (explicit path, else `data/` next to the
   experiment's data file, else the same directory). A missing or mismatched
-  table is an error; there is no fallback to variance. Traits with no estimate
-  rank last and are named in a warning. `select_cluster_representatives` gains
+  table is an error (not found, no matching trait, no usable estimate, or a
+  trait listed twice); there is no fallback to variance. Traits with no
+  estimate rank last, are named in a warning and are listed in the step
+  metadata. The estimates describe all of the experiment's genotypes, not only
+  those shared with the other experiment. Under `run-all`, an explicit table
+  path is redirected to the fresh QC run, like the data path. `select_cluster_representatives` gains
   keyword-only `metric` and `scores` arguments. `exp{1,2}_trait_clusters.csv`
   gains `selection_metric` and `selection_score` columns (existing columns
   unchanged). **The default is unchanged**, so existing configurations select
