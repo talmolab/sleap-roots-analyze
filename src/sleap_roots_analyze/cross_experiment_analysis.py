@@ -1915,16 +1915,18 @@ def cluster_correlated_traits(
 
     # Convert to distance matrix: d = 1 - |r|
     # Handle any NaN correlations by treating them as maximum distance
-    distance_matrix = 1 - valid_corr.abs().fillna(0)
+    # Work on an explicit NumPy copy: under pandas Copy-on-Write (the only mode in
+    # pandas 3) `.values` can be a read-only view, so writing into it raises (#248).
+    distance_matrix = (1 - valid_corr.abs().fillna(0)).to_numpy(dtype=float, copy=True)
 
     # Ensure diagonal is 0 (no self-distance)
-    np.fill_diagonal(distance_matrix.values, 0)
+    np.fill_diagonal(distance_matrix, 0)
 
     # Ensure symmetry (should already be, but just in case of floating point issues)
     distance_matrix = (distance_matrix + distance_matrix.T) / 2
 
     # Convert to condensed distance matrix for scipy
-    condensed_dist = squareform(distance_matrix.values, checks=False)
+    condensed_dist = squareform(distance_matrix, checks=False)
 
     # Perform hierarchical clustering
     Z = hierarchical_linkage(condensed_dist, method=linkage)

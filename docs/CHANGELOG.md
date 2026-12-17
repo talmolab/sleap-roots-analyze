@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Cross-platform trait clustering no longer crashes under pandas 3 with
+  `ValueError: underlying array is read-only` (#248). `cluster_correlated_traits`
+  wrote the zero diagonal into `DataFrame.values`, which is a read-only view
+  under Copy-on-Write (the only mode in pandas 3, opt-in in pandas 2.x). It now
+  works on an explicit NumPy copy; results are unchanged. 0.1.0rc1 declares
+  `pandas>=2.3.2` with no upper bound, so a plain install resolves pandas 3 and
+  hit this in the cross-platform step.
+- PCA biplots (and the visualisation pipeline's static figures) colour a text
+  `color_by` column by category again under pandas 3 (#248). pandas 3 stores
+  text in the new `str` dtype rather than `object`, so `create_pca_biplot`
+  passed the labels to matplotlib as if they were numbers and failed. Columns
+  of the `str` dtype are now treated like `object` columns.
+
+### Added
+- CI workflow `latest-deps.yml` runs the fast test suite with dependencies
+  re-resolved to the newest versions `pyproject.toml` allows, alongside the
+  existing jobs on the locked versions (#248). It runs on every pull request
+  (no `paths` filter) because its job is a required status check.
+
 ## [0.1.0rc1] - 2026-12-16 (Pre-release)
 
 ### Added
