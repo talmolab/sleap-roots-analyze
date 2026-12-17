@@ -15,11 +15,13 @@ unchanged on pandas 3, where the options are deprecated or already the default.
 
 from __future__ import annotations
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
 
 from sleap_roots_analyze.cross_experiment_analysis import cluster_correlated_traits
+from sleap_roots_analyze.visualization import create_pca_biplot
 
 PANDAS_MAJOR = int(pd.__version__.split(".")[0])
 
@@ -31,6 +33,16 @@ def copy_on_write():
         yield
     else:
         with pd.option_context("mode.copy_on_write", True):
+            yield
+
+
+@pytest.fixture
+def string_dtype():
+    """Run the test with text columns stored as the ``str`` dtype."""
+    if PANDAS_MAJOR >= 3:
+        yield
+    else:
+        with pd.option_context("future.infer_string", True):
             yield
 
 
@@ -79,3 +91,37 @@ def test_cluster_correlated_traits_same_result_with_and_without_copy_on_write(
         with_cow = cluster_correlated_traits(correlated_frame, threshold=0.8)
 
     assert without == with_cow
+
+
+# ============================================================================
+# str dtype: label columns
+# ============================================================================
+
+
+def test_label_column_has_str_dtype(string_dtype, pca_viz_dataframe):
+    """Guard: the fixture really produces a ``str`` column, not ``object``."""
+    geno = pca_viz_dataframe["geno"].astype(str)
+    assert geno.dtype != object
+    assert pd.api.types.is_string_dtype(geno)
+
+
+def test_pca_biplot_colours_str_label_column_by_category(
+    string_dtype, pca_viz_results, pca_viz_dataframe
+):
+    """A ``str`` genotype column is coloured by category, like ``object`` (#248)."""
+    df = pca_viz_dataframe.copy()
+    df["geno"] = df["geno"].astype(str)
+
+    fig = create_pca_biplot(
+        pca_viz_results,
+        df,
+        pca_viz_results["feature_names"],
+        color_by="geno",
+    )
+    try:
+        legend = fig.axes[0].get_legend()
+        assert legend is not None
+        labels = sorted(text.get_text() for text in legend.get_texts())
+        assert labels == sorted(df["geno"].unique())
+    finally:
+        plt.close(fig)

@@ -2323,9 +2323,12 @@ def create_pca_biplot(
             df_pca = df_pca.copy()
             df_pca[color_by] = df_pca[color_by].astype(str)
 
-        # Handle categorical coloring
-        if df_pca[color_by].dtype == "object" or isinstance(
-            df_pca[color_by].dtype, pd.CategoricalDtype
+        # Handle categorical coloring. Text labels are `object` in pandas 2 and the
+        # `str` dtype in pandas 3 (opt-in in 2.x via `future.infer_string`), #248.
+        if (
+            df_pca[color_by].dtype == "object"
+            or pd.api.types.is_string_dtype(df_pca[color_by])
+            or isinstance(df_pca[color_by].dtype, pd.CategoricalDtype)
         ):
             # Get unique categories
             all_categories = df_pca[color_by].unique()

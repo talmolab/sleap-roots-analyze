@@ -5220,7 +5220,10 @@ class TestBoxplotGenotypePagination:
         n_genotypes = 90
         df = self._make_df(n_genotypes)
         # Replace a few genotype labels with non-string values, as could occur
-        # with a numeric-looking or partially-unsanitized genotype column.
+        # with a numeric-looking or partially-unsanitized genotype column. A mixed
+        # column is `object`; pandas 3 infers `str` for text and refuses ints, so
+        # make the dtype explicit (#248).
+        df["geno"] = df["geno"].astype(object)
         df.loc[df["geno"] == "Genotype_000", "geno"] = 12345
         df.loc[df["geno"] == "Genotype_001", "geno"] = 67.5
 

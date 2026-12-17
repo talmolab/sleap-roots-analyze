@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   works on an explicit NumPy copy; results are unchanged. 0.1.0rc1 declares
   `pandas>=2.3.2` with no upper bound, so a plain install resolves pandas 3 and
   hit this in the cross-platform step.
+- PCA biplots (and the visualisation pipeline's static figures) colour a text
+  `color_by` column by category again under pandas 3 (#248). pandas 3 stores
+  text in the new `str` dtype rather than `object`, so `create_pca_biplot`
+  passed the labels to matplotlib as if they were numbers and failed. Columns
+  of the `str` dtype are now treated like `object` columns.
 
 ### Added
 - CI job `tests-latest-deps` runs the fast test suite with dependencies
