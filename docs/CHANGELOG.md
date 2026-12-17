@@ -22,9 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the `str` dtype are now treated like `object` columns.
 
 ### Added
-- CI job `tests-latest-deps` runs the fast test suite with dependencies
+- CI workflow `latest-deps.yml` runs the fast test suite with dependencies
   re-resolved to the newest versions `pyproject.toml` allows, alongside the
-  existing jobs on the locked versions (#248).
+  existing jobs on the locked versions (#248). It runs on every pull request
+  (no `paths` filter) because its job is a required status check.
 
 ## [0.1.0rc1] - 2026-12-16 (Pre-release)
 

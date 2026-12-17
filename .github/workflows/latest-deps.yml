@@ -1,0 +1,44 @@
+name: Latest dependencies
+
+# Every job in ci.yml installs the versions locked in uv.lock, but a user who runs
+# `pip install sleap-roots-analyze` gets the newest releases pyproject.toml allows.
+# That gap let 0.1.0rc1 ship with crashes under pandas 3 (issue #248). This workflow
+# re-resolves to the newest allowed versions and runs the fast test suite, so a new
+# major release of a dependency shows up here before it reaches users.
+#
+# It is a separate workflow with no `paths` filter, unlike ci.yml, because it is a
+# required status check: a required check that does not run on a PR (for example a
+# docs-only one) would wait forever and block the merge.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  tests-latest-deps:
+    # One OS is enough: the risk covered is API change in dependencies, not platform
+    # behaviour. The job name is the required status check's name; keep them in step.
+    name: Tests (latest dependencies, ubuntu, Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      # --upgrade rewrites uv.lock on the runner only; nothing is committed.
+      - name: Install dev dependencies at their newest allowed versions
+        run: uv sync --group dev --upgrade
+
+      - name: Print resolved versions
+        run: uv run python -c "import numpy, pandas, scipy, sklearn; print('numpy', numpy.__version__, '| pandas', pandas.__version__, '| scipy', scipy.__version__, '| scikit-learn', sklearn.__version__)"
+
+      - name: Run pytest
+        run: uv run pytest --durations=20 -m "not integration and not slow" tests/
