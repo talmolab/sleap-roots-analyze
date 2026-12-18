@@ -3,7 +3,8 @@ name = "sleap-roots-analyze"
 version = "0.1.0rc1"
 description = "Analyze, visualize, and interpret root traits output from sleap-roots."
 readme = "README.md"
-license = "GPL-3.0-or-later"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 authors = [
     { name = "eberrigan", email = "eberrigan@salk.edu" }
 ]
@@ -11,7 +12,7 @@ requires-python = ">=3.11"
 keywords = ["sleap", "roots", "phenotyping", "plant-science", "trait-analysis"]
 classifiers = [
     "Development Status :: 3 - Alpha",
-    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "License :: OSI Approved :: BSD License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Topic :: Scientific/Engineering",

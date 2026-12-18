@@ -237,7 +237,7 @@ The version workflow SHALL bump the version in `pyproject.toml` only; `__init__.
 ### Requirement: Package Metadata
 
 The `pyproject.toml` SHALL include complete PyPI metadata:
-- `license` matching the LICENSE file (GPL-3.0-or-later)
+- `license` matching the LICENSE file (BSD-3-Clause)
 - `classifiers` for development status, license, Python version, and topic
 - `keywords` for discoverability
 - `[project.urls]` with Homepage, Repository, Issues, and Changelog links

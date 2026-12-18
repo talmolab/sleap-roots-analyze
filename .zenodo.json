@@ -2,7 +2,7 @@
   "title": "sleap-roots-analyze",
   "description": "Analyze, visualize, and interpret root traits output from sleap-roots.",
   "upload_type": "software",
-  "license": "GPL-3.0-or-later",
+  "license": "BSD-3-Clause",
   "creators": [
     {"name": "Berrigan, Elizabeth", "affiliation": "Salk Institute for Biological Studies"},
     {"name": "Gao, Evelyn", "affiliation": "University of Chicago"},

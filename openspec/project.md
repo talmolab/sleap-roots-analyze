@@ -325,9 +325,9 @@ The sleap-roots-analyze pipeline uses explicit configuration to ensure reproduci
 - **Test Coverage**: Minimum 90% for new features
 
 ### License & Attribution
-- **License**: GNU General Public License v3.0
+- **License**: BSD 3-Clause License (BSD-3-Clause)
 - **Citation Required**: Academic use should cite the package
-- **Dependencies**: All dependencies must be GPL-compatible
+- **Dependencies**: Prefer permissively licensed dependencies (BSD, MIT, Apache-2.0)
 
 ## External Dependencies
 
