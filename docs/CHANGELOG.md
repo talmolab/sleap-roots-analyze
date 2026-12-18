@@ -27,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   existing jobs on the locked versions (#248). It runs on every pull request
   (no `paths` filter) because its job is a required status check.
 
+### Changed
+- Licence changed from GPL-3.0-or-later to BSD-3-Clause, matching sleap-roots.
+  Updated in `LICENSE`, `pyproject.toml` (licence expression and classifier;
+  `license-files` now ships `LICENSE` in the wheel and sdist, as clause 2 requires),
+  `CITATION.cff`, `.zenodo.json` and the README. Releases up to and including
+  0.1.0rc1 remain under GPL-3.0-or-later.
+
 ## [0.1.0rc1] - 2026-12-16 (Pre-release)
 
 ### Added

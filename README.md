@@ -2,7 +2,7 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/sleap-roots-analyze)](https://pypi.org/project/sleap-roots-analyze/)
 [![Python: 3.11+](https://img.shields.io/pypi/pyversions/sleap-roots-analyze)](https://pypi.org/project/sleap-roots-analyze/)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
 ![Tests: 1900+](https://img.shields.io/badge/Tests-1900%2B-brightgreen)
 
 Statistical analysis tools for root trait data from [SLEAP Roots](https://github.com/talmolab/sleap-roots).
@@ -351,7 +351,7 @@ sleap-roots-analyze/
 
 ## License
 
-GNU General Public License v3.0 - see [LICENSE](LICENSE) file.
+BSD 3-Clause License - see [LICENSE](LICENSE) file.
 
 ## Citation
 

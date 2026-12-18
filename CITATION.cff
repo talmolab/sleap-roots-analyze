@@ -18,7 +18,7 @@ authors:
     affiliation: "Salk Institute for Biological Studies"
 repository-code: "https://github.com/talmolab/sleap-roots-analyze"
 url: "https://github.com/talmolab/sleap-roots-analyze"
-license: GPL-3.0-or-later
+license: BSD-3-Clause
 keywords:
   - sleap
   - roots
