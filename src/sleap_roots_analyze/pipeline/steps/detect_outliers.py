@@ -121,8 +121,8 @@ class DetectOutliersStep(BaseStep):
         if "pca" in traditional_methods:
             outlier_results["pca"] = detect_outliers_pca(
                 numeric_df,
-                explained_variance=config.outlier_detection.pca.explained_variance,
-                threshold=config.outlier_detection.pca.threshold,
+                explained_variance_threshold=config.outlier_detection.pca.explained_variance,
+                outlier_threshold=config.outlier_detection.pca.threshold,
             )
 
         if "isolation_forest" in traditional_methods:

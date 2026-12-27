@@ -1,9 +1,4 @@
-"""Tests for DetectOutliersStep (Step 5).
-
-Note: Currently tests the step structure and no-methods warning case.
-Individual outlier detection methods have a parameter name mismatch between
-the step implementation and the underlying functions that needs to be fixed.
-"""
+"""Tests for DetectOutliersStep (Step 5)."""
 
 from __future__ import annotations
 
@@ -76,6 +71,48 @@ class TestDetectOutliersStepBasic:
 
         assert step.step_name == "DetectOutliers"
         assert "outlier" in step.description.lower()
+
+    @pytest.mark.parametrize(
+        "group,method",
+        [
+            ("traditional_methods", "pca"),
+            ("traditional_methods", "isolation_forest"),
+            ("traditional_methods", "mahalanobis"),
+            ("clustering_methods", "kmeans"),
+            ("clustering_methods", "gmm"),
+            ("clustering_methods", "hierarchical"),
+        ],
+    )
+    def test_configured_method_runs(
+        self, group, method, sample_data, config_no_methods, prev_result, tmp_path
+    ):
+        """Exercise each detector through the step and check PCA settings (#243)."""
+        detection = config_no_methods.outlier_detection
+        setattr(detection, group, [method])
+        detection.pca.explained_variance = 0.80
+        detection.pca.threshold = 1.75
+        prev_result.metadata["column_mapping"] = {
+            "barcode": "Barcode",
+            "genotype": "geno",
+            "replicate": "rep",
+        }
+
+        result = DetectOutliersStep().execute(
+            data=sample_data,
+            config=config_no_methods,
+            run_dir=tmp_path,
+            prev_result=prev_result,
+        )
+
+        assert result.metadata["methods_run"] == [method]
+        report = result.metadata["outlier_results"][method]
+        assert report.get("error") is None
+        assert result.metadata["outlier_counts"][method] == len(
+            report["outlier_indices"]
+        )
+        if method == "pca":
+            assert report["explained_variance_threshold"] == 0.80
+            assert report["outlier_threshold"] == 1.75
 
     def test_no_methods_configured_warning(
         self, sample_data, config_no_methods, prev_result, tmp_path
@@ -328,14 +365,13 @@ class TestDetectOutliersStepAdditionalExcludeCols:
         data.loc[7, ["trait1", "trait2", "trait3", "trait4"]] = [120, 60, 40, 12]
         return data
 
-    # Every method the step can run from a config. "pca" is left out: the step
-    # passes it keyword names the detector does not accept, which is a separate
-    # defect from #237.
-    TRADITIONAL_METHODS = ["isolation_forest", "mahalanobis"]
+    # The planted sample is extreme in trait space, not necessarily in PCA
+    # reconstruction error. Check PCA's feature selection separately.
+    TRADITIONAL_METHODS = ["pca", "isolation_forest", "mahalanobis"]
     CLUSTERING_METHODS = ["kmeans", "gmm", "hierarchical"]
     ALL_METHODS = TRADITIONAL_METHODS + CLUSTERING_METHODS
     # Isolation Forest does not report the feature names it used.
-    METHODS_REPORTING_FEATURES = ["mahalanobis"] + CLUSTERING_METHODS
+    METHODS_REPORTING_FEATURES = ["pca", "mahalanobis"] + CLUSTERING_METHODS
     TRAIT_COLS = ["trait1", "trait2", "trait3", "trait4"]
 
     @classmethod
@@ -393,7 +429,7 @@ class TestDetectOutliersStepAdditionalExcludeCols:
         assert got.get("error") is None
         assert list(got["outlier_indices"]) == list(want["outlier_indices"])
 
-    @pytest.mark.parametrize("method", TRADITIONAL_METHODS)
+    @pytest.mark.parametrize("method", ["isolation_forest", "mahalanobis"])
     def test_planted_outlier_flagged_with_column_excluded(self, method):
         """The comparison above is not between two empty lists."""
         result = self._run(self._make_data(), ["GermplasmNum"])

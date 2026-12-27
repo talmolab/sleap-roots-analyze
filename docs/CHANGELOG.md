@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The QC outlier detection step now passes the configured explained variance
+  and outlier thresholds to the PCA detector using the correct argument names.
+  Selecting `pca` no longer raises a `TypeError` (#243).
 - Cross-platform trait clustering no longer crashes under pandas 3 with
   `ValueError: underlying array is read-only` (#248). `cluster_correlated_traits`
   wrote the zero diagonal into `DataFrame.values`, which is a read-only view

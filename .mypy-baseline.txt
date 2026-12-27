@@ -146,9 +146,6 @@ src/sleap_roots_analyze/pipeline/steps/detect_outliers.py:0: error: Function is 
 src/sleap_roots_analyze/pipeline/steps/detect_outliers.py:0: note: Use "-> None" if function does not return a value
 src/sleap_roots_analyze/pipeline/steps/detect_outliers.py:0: error: Item "None" of "StepResult | None" has no attribute "metadata"  [union-attr]
 src/sleap_roots_analyze/pipeline/steps/detect_outliers.py:0: error: Item "None" of "StepResult | None" has no attribute "metadata"  [union-attr]
-src/sleap_roots_analyze/pipeline/steps/detect_outliers.py:0: error: Unexpected keyword argument "explained_variance" for "detect_outliers_pca"; did you mean "explained_variance_threshold"?  [call-arg]
-src/sleap_roots_analyze/pipeline/steps/detect_outliers.py:0: note: "detect_outliers_pca" defined in "sleap_roots_analyze.outlier_detection"
-src/sleap_roots_analyze/pipeline/steps/detect_outliers.py:0: error: Unexpected keyword argument "threshold" for "detect_outliers_pca"  [call-arg]
 src/sleap_roots_analyze/pipeline/steps/statistical_analysis.py:0: error: Function is missing a return type annotation  [no-untyped-def]
 src/sleap_roots_analyze/pipeline/steps/statistical_analysis.py:0: note: Use "-> None" if function does not return a value
 src/sleap_roots_analyze/pipeline/steps/statistical_analysis.py:0: error: Item "None" of "StepResult | None" has no attribute "metadata"  [union-attr]
