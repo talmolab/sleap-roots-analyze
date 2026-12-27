@@ -10,7 +10,7 @@ import logging
 import warnings
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 from datetime import datetime
 
 from .data_utils import convert_to_json_serializable, create_run_directory
@@ -77,12 +77,57 @@ def load_trait_data(
     return df
 
 
+def warn_unmatched_exclude_cols(
+    df: pd.DataFrame,
+    exclude_cols: Optional[Sequence[str]],
+    *,
+    config_key: str,
+    validate_input: str = "warn",
+) -> List[str]:
+    """Warn (or raise in strict mode) for exclude column names absent from ``df``.
+
+    Args:
+        df: Loaded DataFrame whose columns are checked.
+        exclude_cols: Configured column names to exclude (may be None or empty).
+        config_key: Dotted config key used in diagnostic messages
+            (e.g. ``"data.additional_exclude_cols"``).
+        validate_input: Validation mode (``"off"``, ``"warn"``, or ``"strict"``).
+            In ``"strict"`` mode, unmatched names raise ``ValueError``.
+
+    Returns:
+        List of unmatched column names in configuration order.
+
+    Raises:
+        TypeError: If ``exclude_cols`` is a bare ``str``.
+        ValueError: If ``validate_input == "strict"`` and any names are unmatched.
+    """
+    if isinstance(exclude_cols, str):
+        raise TypeError(
+            f"{config_key} must be a sequence of column names, not str "
+            f"({exclude_cols!r}); pass [{exclude_cols!r}] instead."
+        )
+    if not exclude_cols:
+        return []
+    missing = [col for col in exclude_cols if col not in df.columns]
+    if not missing:
+        return []
+    msg = (
+        f"{config_key} lists column(s) not found in loaded data: {missing}. "
+        f"Check for typos, case mismatches, or stray whitespace "
+        f"(available columns: {list(df.columns)})."
+    )
+    if validate_input == "strict":
+        raise ValueError(msg)
+    logger.warning(msg)
+    return missing
+
+
 def get_trait_columns(
     df: pd.DataFrame,
     barcode_col: str = "Barcode",
     genotype_col: str = "geno",
     replicate_col: Optional[str] = "rep",
-    additional_exclude: Optional[List[str]] = None,
+    additional_exclude: Optional[Sequence[str]] = None,
 ) -> List[str]:
     """Get list of numeric trait columns excluding metadata.
 
@@ -95,7 +140,16 @@ def get_trait_columns(
 
     Returns:
         List of trait column names
+
+    Raises:
+        TypeError: If ``additional_exclude`` is a bare ``str``.
     """
+    if isinstance(additional_exclude, str):
+        raise TypeError(
+            f"additional_exclude must be a sequence of column names, not str "
+            f"({additional_exclude!r}); pass [{additional_exclude!r}] instead."
+        )
+
     # Build list of columns to exclude
     exclude_cols = [barcode_col, genotype_col]
     if replicate_col:

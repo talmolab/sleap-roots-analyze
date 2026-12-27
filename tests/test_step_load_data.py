@@ -200,3 +200,48 @@ def test_load_data_step_missing_required_columns(tmp_path):
     step = LoadDataStep()
     with pytest.raises(ValueError, match="Missing required columns"):
         step.execute(data=None, config=config, run_dir=tmp_path, prev_result=None)
+
+
+def test_load_data_step_warns_unmatched_additional_exclude_cols(
+    sample_csv, tmp_path, caplog
+):
+    """Unmatched names in additional_exclude_cols log a warning (#244)."""
+    import logging
+
+    config = QCPipelineConfig(
+        pipeline_name="test_qc",
+        columns=ColumnConfig(barcode="Barcode", genotype="geno", replicate="rep"),
+        data=DataConfig(
+            csv_path=str(sample_csv),
+            additional_exclude_cols=["trait2", "Trait1", "missing_col"],
+            validate_input="warn",
+        ),
+    )
+
+    step = LoadDataStep()
+    with caplog.at_level(logging.WARNING):
+        result = step.execute(
+            data=None, config=config, run_dir=tmp_path, prev_result=None
+        )
+
+    assert result.metadata["trait_column_names"] == ["trait1"]
+    assert "data.additional_exclude_cols" in caplog.text
+    assert "Trait1" in caplog.text
+    assert "missing_col" in caplog.text
+
+
+def test_load_data_step_strict_raises_on_unmatched_exclude_cols(sample_csv, tmp_path):
+    """Under validate_input='strict', unmatched exclude names raise ValueError (#244)."""
+    config = QCPipelineConfig(
+        pipeline_name="test_qc",
+        columns=ColumnConfig(barcode="Barcode", genotype="geno", replicate="rep"),
+        data=DataConfig(
+            csv_path=str(sample_csv),
+            additional_exclude_cols=["TypoCol"],
+            validate_input="strict",
+        ),
+    )
+
+    step = LoadDataStep()
+    with pytest.raises(ValueError, match="TypoCol"):
+        step.execute(data=None, config=config, run_dir=tmp_path, prev_result=None)

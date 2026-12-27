@@ -680,3 +680,61 @@ def test_load_cross_platform_excludes_exp2_columns(tmp_path):
     assert "trait_a" in exp2_traits
     assert "trait_b" in exp2_traits
     assert len(exp2_traits) == 2
+
+
+def test_load_cross_platform_warns_unmatched_exclude_cols(
+    exp1_csv, exp2_csv, tmp_path, caplog
+):
+    """Unmatched exp1_exclude_cols / exp2_exclude_cols log warnings (#244)."""
+    import logging
+
+    config = CrossPlatformConfig(
+        exp1_data_path=str(exp1_csv),
+        exp1_name="Exp1",
+        exp1_genotype_col="Geno",
+        exp2_data_path=str(exp2_csv),
+        exp2_name="Exp2",
+        exp2_genotype_col="geno",
+        min_samples_per_genotype=2,
+        exp1_exclude_cols=["TypoExp1"],
+        exp2_exclude_cols=["TypoExp2"],
+        validate_input="warn",
+    )
+
+    from sleap_roots_analyze.pipeline.steps.load_cross_platform_data import (
+        LoadCrossPlatformDataStep,
+    )
+
+    step = LoadCrossPlatformDataStep()
+    with caplog.at_level(logging.WARNING):
+        step.execute(data=None, config=config, run_dir=tmp_path, prev_result=None)
+
+    assert "exp1_exclude_cols" in caplog.text
+    assert "TypoExp1" in caplog.text
+    assert "exp2_exclude_cols" in caplog.text
+    assert "TypoExp2" in caplog.text
+
+
+def test_load_cross_platform_strict_raises_unmatched_exclude_cols(
+    exp1_csv, exp2_csv, tmp_path
+):
+    """Strict mode raises ValueError for unmatched exp1/exp2 exclude names (#244)."""
+    config = CrossPlatformConfig(
+        exp1_data_path=str(exp1_csv),
+        exp1_name="Exp1",
+        exp1_genotype_col="Geno",
+        exp2_data_path=str(exp2_csv),
+        exp2_name="Exp2",
+        exp2_genotype_col="geno",
+        min_samples_per_genotype=2,
+        exp1_exclude_cols=["MissingExp1"],
+        validate_input="strict",
+    )
+
+    from sleap_roots_analyze.pipeline.steps.load_cross_platform_data import (
+        LoadCrossPlatformDataStep,
+    )
+
+    step = LoadCrossPlatformDataStep()
+    with pytest.raises(ValueError, match="MissingExp1"):
+        step.execute(data=None, config=config, run_dir=tmp_path, prev_result=None)
