@@ -8,7 +8,10 @@ from typing import Any, Optional
 import pandas as pd
 
 from sleap_roots_analyze.cross_experiment_analysis import load_and_align_experiments
-from sleap_roots_analyze.data_cleanup import get_trait_columns
+from sleap_roots_analyze.data_cleanup import (
+    get_trait_columns,
+    warn_unmatched_exclude_cols,
+)
 from sleap_roots_analyze.pipeline.core import BaseStep, StepResult
 from sleap_roots_analyze.validation import validate_cross_platform_experiment
 
@@ -90,6 +93,21 @@ class LoadCrossPlatformDataStep(BaseStep):
             exp2_df,
             mode=config.validate_input,
             additional_exclude=config.exp2_exclude_cols,
+        )
+
+        # Warn (or raise in strict mode) when configured exclude names match no
+        # column in the aligned experiment frame (#244).
+        warn_unmatched_exclude_cols(
+            exp1_df,
+            config.exp1_exclude_cols,
+            config_key="exp1_exclude_cols",
+            validate_input=config.validate_input,
+        )
+        warn_unmatched_exclude_cols(
+            exp2_df,
+            config.exp2_exclude_cols,
+            config_key="exp2_exclude_cols",
+            validate_input=config.validate_input,
         )
 
         # Get trait columns for each experiment

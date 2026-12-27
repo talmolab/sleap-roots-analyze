@@ -15,6 +15,7 @@ from sleap_roots_analyze.data_cleanup import (
     remove_nan_samples,
     get_numeric_traits_only,
     remove_low_heritability_traits,
+    warn_unmatched_exclude_cols,
 )
 from sleap_roots_analyze.data_utils import (
     create_run_directory,
@@ -2252,3 +2253,85 @@ class TestInspectNanSamples:
         inspection_df_no_nan = inspect_nan_samples(df_no_nan, trait_cols, verbose=False)
         assert len(inspection_df_no_nan) == 0
         assert "No NaN values found" not in caplog.text
+
+
+class TestExcludeColValidation:
+    """Tests for bare-string rejection and unmatched exclude column warnings (#244)."""
+
+    def test_get_trait_columns_rejects_bare_string(self):
+        """Passing a str instead of a sequence raises TypeError."""
+        df = pd.DataFrame(
+            {
+                "Barcode": ["p1", "p2"],
+                "geno": ["A", "B"],
+                "rep": [1, 2],
+                "PlotID": [10, 20],
+                "P": [5.0, 6.0],
+                "trait1": [1.0, 2.0],
+            }
+        )
+        with pytest.raises(TypeError, match="not str"):
+            get_trait_columns(df, additional_exclude="PlotID")
+
+    def test_get_trait_columns_rejects_empty_string(self):
+        """Even an empty str is rejected rather than silently treated as empty."""
+        df = pd.DataFrame({"Barcode": ["p1"], "geno": ["A"], "trait1": [1.0]})
+        with pytest.raises(TypeError, match="not str"):
+            get_trait_columns(df, additional_exclude="")
+
+    def test_warn_unmatched_exclude_cols_logs_all_missing(self, caplog):
+        """All unmatched names appear in one warning log."""
+        import logging
+
+        df = pd.DataFrame(
+            {"Barcode": ["p1"], "geno": ["A"], "PlotID": [1], "t1": [1.0]}
+        )
+        with caplog.at_level(logging.WARNING):
+            missing = warn_unmatched_exclude_cols(
+                df,
+                ["PlotID", "PlotId", " PlotID "],
+                config_key="data.additional_exclude_cols",
+                validate_input="warn",
+            )
+        assert missing == ["PlotId", " PlotID "]
+        assert "data.additional_exclude_cols" in caplog.text
+        assert "PlotId" in caplog.text
+        assert " PlotID " in caplog.text
+
+    def test_warn_unmatched_exclude_cols_strict_raises(self):
+        """Strict mode turns unmatched exclude column names into ValueError."""
+        df = pd.DataFrame({"Barcode": ["p1"], "geno": ["A"], "t1": [1.0]})
+        with pytest.raises(ValueError, match="PlotId"):
+            warn_unmatched_exclude_cols(
+                df,
+                ["PlotId"],
+                config_key="data.additional_exclude_cols",
+                validate_input="strict",
+            )
+
+    def test_warn_unmatched_exclude_cols_rejects_bare_string(self):
+        """Bare string input raises TypeError."""
+        df = pd.DataFrame({"Barcode": ["p1"], "geno": ["A"], "t1": [1.0]})
+        with pytest.raises(TypeError, match="not str"):
+            warn_unmatched_exclude_cols(
+                df,
+                "PlotID",
+                config_key="data.additional_exclude_cols",
+            )
+
+    def test_warn_unmatched_exclude_cols_all_present_silent(self, caplog):
+        """No warning is emitted when every configured name matches a column."""
+        import logging
+
+        df = pd.DataFrame(
+            {"Barcode": ["p1"], "geno": ["A"], "PlotID": [1], "t1": [1.0]}
+        )
+        with caplog.at_level(logging.WARNING):
+            missing = warn_unmatched_exclude_cols(
+                df,
+                ["PlotID"],
+                config_key="data.additional_exclude_cols",
+                validate_input="strict",
+            )
+        assert missing == []
+        assert caplog.text == ""

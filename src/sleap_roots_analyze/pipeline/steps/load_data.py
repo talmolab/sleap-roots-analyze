@@ -7,7 +7,11 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from sleap_roots_analyze.data_cleanup import get_trait_columns, load_trait_data
+from sleap_roots_analyze.data_cleanup import (
+    get_trait_columns,
+    load_trait_data,
+    warn_unmatched_exclude_cols,
+)
 from sleap_roots_analyze.pipeline.core import BaseStep, StepResult
 from sleap_roots_analyze.validation import validate_entry_input
 
@@ -73,6 +77,15 @@ class LoadDataStep(BaseStep):
 
         # Get additional columns to exclude if specified
         additional_exclude = config.data.additional_exclude_cols
+
+        # Warn (or raise in strict mode) when configured exclude names match no
+        # column in the loaded frame so typos are never silently ignored (#244).
+        warn_unmatched_exclude_cols(
+            df,
+            additional_exclude,
+            config_key="data.additional_exclude_cols",
+            validate_input=config.data.validate_input,
+        )
 
         # Input-contract validation at the entry boundary (issue #144). A
         # non-intrusive, optional side-check on a copy of the entry frame; it never
